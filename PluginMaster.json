@@ -1,0 +1,32 @@
+[
+  {
+    "Author": "ErgouHan",
+    "Name": "SlotFX · 装备特效",
+    "InternalName": "SlotFX",
+    "AssemblyVersion": "0.3.7.0",
+    "Description": "在 Penumbra 启用为 SlotFX 制作的 PMP，穿上指定外观或进入指定站姿，即可播放随角色移动的模型动画与多层光效。支持 Glamourer 主副手外观。输入 /slotfx 开启，/slotfx off 停止。插件不附带作品。配对显示需双方安装并启用兼容的同步服务。内置 AVFX 属实验功能，仅在已核对的国服客户端上可用。",
+    "Punchline": "让模型动画和光效随装备外观或站姿一起切换。",
+    "ApplicableVersion": "any",
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "AcceptsFeedback": false,
+    "Tags": [
+      "装备",
+      "特效",
+      "站姿",
+      "Penumbra",
+      "AVFX",
+      "Glamourer"
+    ],
+    "RepoUrl": "https://github.com/ErgouHan2012/SlotFX",
+    "Changelog": "首次发布到 SlotFX 第三方仓库。支持装备外观和站姿触发，主副手按实际绘制外观匹配。保留模型骨骼挂点、滚动材质和配对显示。旧版用户请先停用开发版，再从本仓库安装。",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.7.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.7.0.zip",
+    "IconUrl": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/icon.png",
+    "LastUpdate": 1797306720
+  }
+]
