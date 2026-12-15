@@ -4,7 +4,7 @@
 
 [简体中文](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide)
 
-作者 / Author **ErgouHan** · `0.3.8.0` · 国服卫月 / Dalamud CN API 15 · Windows x64
+作者 / Author **ErgouHan** · `0.3.9.0` · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
@@ -30,12 +30,14 @@ https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/PluginMaster.json
 | --- | --- |
 | 启用 SlotFX | 打开或停止本机播放。首次安装时需要自己打开。 |
 | 显示自己的特效 | 显示自己的模型、动画和光效。 |
-| 同步 VFX (Mare / PS) | 显示配对玩家已同步的模型和光效。 |
+| 同步 VFX (Mare / PS) | 显示配对玩家的作品。有配对玩家在场时，也会自动同步你的作品。 |
 | 内置 VFX 播放 | 直接播放光效，无需安装 VFXEditor。 |
 
 右上角点 **English** 切换语言。后三项新安装默认开启。用过旧版的玩家会保留原设置，升级后可以在这里检查开关。
 
-配对显示需要双方都启用 SlotFX、Penumbra 和兼容的 Mare 或 PlayerSync（PS），并允许同步。文件由同步插件传输。关闭本机的同步开关，只会改变你看到的内容。
+双方都要启用 SlotFX、Penumbra 和「同步 VFX」，并允许 Mare 或 PlayerSync 同步对应资源。只有穿戴方需要安装作品。穿戴方保持「显示自己的特效」和「本人的附加光效」开启即可。单人时不会自动启动同步星点。
+
+**只想看对方的作品？** 在「更多」→「显示选项」关闭「自动同步我的作品」。这会保留接收功能。文件传输和配对权限由 Mare 或 PlayerSync 管理，关闭开关不会撤回对方已收到的文件。
 
 ### 作者指南
 
@@ -75,7 +77,7 @@ https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/PluginMaster.json
 | 装了插件，没有特效 | 核对作品是否支持 SlotFX、当前收藏集是否启用，以及外观或站姿是否匹配。 |
 | 主副手没触发 | 依次核对模型、部件、变体。两端都要看到目标外观。 |
 | 有模型，没有光效 | 检查「内置 VFX 播放」及「更多」→「显示选项」中的附加光效。内置播放需要已适配的国服 DX11 客户端。关掉内置播放后，光效需要 VFXEditor 1.9.4.6。 |
-| 对方看不见 | 双方核对配对权限和显示外观。观看方开启「同步 VFX」。临时收藏集仍缺少入口或贴图时，穿戴方可在「更多」→「我的作品」为当前作品启用一次同步星点。 |
+| 对方看不见 | 检查配对权限、双方看到的外观和「同步 VFX」。穿戴方在「更多」→「显示选项」检查「自动同步我的作品」。仍缺入口时，可在「更多」→「我的作品」里点「本次启用同步星点」重试。 |
 
 **只加载可信的作品。** 原生光效由游戏客户端解析。粒子定义、发射器或材质数量超出客户端支持范围时，可能导致崩溃。
 
@@ -83,11 +85,11 @@ https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/PluginMaster.json
 
 ### 开发进度
 
-设置只留四个常用开关，可切换中文和英文。新安装默认开启同步 VFX 和内置播放，输入 /slotfx 打开总开关就能用。已在使用的配置保留原设置。
+修复了自己能看到特效、配对玩家却看不到的问题。开启「同步 VFX」后，遇到配对玩家会自动启用同步星点，原来的作品无需重做。只想看对方的作品，可在「更多」→「显示选项」关闭「自动同步我的作品」。
 
 SlotFX 仍在开发中。现阶段通过 Penumbra 读取资源，能识别 Glamourer 设置的装备外观。未来如果同步插件开放相应接口，我们计划探索独立挂载，让玩家无需换上特定装备就能穿戴特效。
 
-[下载本版安装包](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.8.0.zip) · [反馈问题](https://github.com/ErgouHan2012/SlotFX/issues)
+[下载本版安装包](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.9.0.zip) · [反馈问题](https://github.com/ErgouHan2012/SlotFX/issues)
 
 反馈时请附上版本、复现步骤和「更多」→「复制诊断」中的相关行，公开前请移除角色名、配对标识和个人路径。
 
@@ -117,12 +119,14 @@ https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/PluginMaster.json
 | --- | --- |
 | Enable SlotFX | Starts or stops playback on your screen. Turn it on after installing. |
 | Show my effects | Shows your own models, animations and VFX. |
-| Sync VFX (Mare / PS) | Shows models and effects received from paired players. |
+| Sync VFX (Mare / PS) | Shows paired players’ mods and automatically starts syncing yours when a paired player is present. |
 | Use built-in VFX player | Plays effects without VFXEditor. |
 
 Use the button in the top right to switch between **中文** and **English**. The last three switches are on by default for new installs. Existing setups keep their preferences.
 
-Both players need SlotFX, Penumbra and a compatible sync service with the relevant permissions enabled. Mare or PlayerSync handles file transfers. Turning off sync in SlotFX only changes what you see.
+Both players need SlotFX, Penumbra and **Sync VFX** enabled, with permission to sync the relevant files through Mare or PlayerSync. Only the wearer needs the mod. Keep **Show my effects** and **My extra VFX** on when wearing it. SlotFX won’t automatically start a sync marker when you’re alone.
+
+**Prefer to only see paired players’ mods?** Turn off **More** → **Display** → **Auto-sync my mods**. You’ll still see incoming mods. Mare or PlayerSync controls file transfers and permissions. Turning off a switch won’t recall files already received.
 
 ### Creator guide
 
@@ -162,7 +166,7 @@ The tool generates the entry `vfx/common/eff/slotfx3s08m0053.avfx` and its compa
 | Nothing appears | Confirm the PMP supports SlotFX, is enabled in your active collection and matches your appearance or idle pose. |
 | A main-hand or off-hand effect won't start | Check the model, part and variant in that order. Both players need to see the target appearance. |
 | The model appears without effects | Check **Use built-in VFX player** and the VFX options under **More** → **Display**. Built-in playback requires a supported Chinese DX11 client. With it off, VFX playback requires VFXEditor 1.9.4.6. |
-| A paired player sees nothing | Check permissions and the visible gear on both sides. The viewer should enable **Sync VFX**. If the temporary collection still lacks the entry or textures, the wearer can use **More** → **My mods** → **Start sync marker once** for that mod. |
+| A paired player sees nothing | Check permissions, the visible gear and **Sync VFX** on both sides. The wearer should check **More** → **Display** → **Auto-sync my mods**. If the entry is still missing, the wearer can retry with **More** → **My mods** → **Start sync marker once**. |
 
 **Use trusted mods only.** The game parses native effects. Exceeding the client's limits for particle definitions, emitters or materials can cause a crash.
 
@@ -170,16 +174,16 @@ The tool generates the entry `vfx/common/eff/slotfx3s08m0053.avfx` and its compa
 
 ### Development status
 
-The new settings window has four switches and supports Chinese and English. New installations start with synced effects and built-in VFX playback selected. Existing setups keep their preferences.
+Fixed an issue where an effect appeared only for the wearer. With **Sync VFX** on, SlotFX now starts the sync marker when a paired player is present. This also applies to existing installations. Compatible mods need no changes.
 
 SlotFX is still in development. It reads assets through Penumbra and recognizes appearances set by Glamourer. If sync plugins expose the necessary interfaces, we plan to explore attaching effects directly to a character without requiring a specific item.
 
-[Download this release](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.8.0.zip) · [Report an issue](https://github.com/ErgouHan2012/SlotFX/issues)
+[Download this release](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.9.0.zip) · [Report an issue](https://github.com/ErgouHan2012/SlotFX/issues)
 
 When reporting an issue, include your version, steps to reproduce and the relevant lines from **More** → **Copy diagnostics**. Remove character names, pairing identifiers and personal file paths before posting.
 
 ### 安装包校验 / Package SHA-256
 
 ```text
-9b2a8217a1581c3b3bdfa1e11080dfa2887e8718c86d97381826c462515f0082
+54d95240bf5842ba3bf96a9dba7846b2a1294e4c0d5b543b681ceeb32502644e
 ```
