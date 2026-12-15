@@ -3,9 +3,9 @@
     "Author": "ErgouHan",
     "Name": "SlotFX · 装备特效",
     "InternalName": "SlotFX",
-    "AssemblyVersion": "0.3.7.0",
-    "Description": "在 Penumbra 启用为 SlotFX 制作的 PMP，穿上指定外观或进入指定站姿，即可播放随角色移动的模型动画与多层光效。支持 Glamourer 主副手外观。输入 /slotfx 开启，/slotfx off 停止。插件不附带作品。配对显示需双方安装并启用兼容的同步服务。内置 AVFX 属实验功能，仅在已核对的国服客户端上可用。",
-    "Punchline": "让模型动画和光效随装备外观或站姿一起切换。",
+    "AssemblyVersion": "0.3.8.0",
+    "Description": "可直接读取pmp内特效文件，根据pmp内的标签检测到对应装备后播放pmp内特效，支持mare和ps等同步插件。\n如果你听不懂，简单来说，忘了原生入口和装备槽限制吧，你现在可以在一件装备上加入任意多的avfx和含骨骼动画了。\n目前每件作品最多 12 层额外光效。输入 /slotfx 开启。",
+    "Punchline": "一件装备就能挂上多个光效和带骨骼动画的模型。",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
     "LoadRequiredState": 0,
@@ -21,12 +21,12 @@
       "Glamourer"
     ],
     "RepoUrl": "https://github.com/ErgouHan2012/SlotFX",
-    "Changelog": "首次发布到 SlotFX 第三方仓库。支持装备外观和站姿触发，主副手按实际绘制外观匹配。保留模型骨骼挂点、滚动材质和配对显示。旧版用户请先停用开发版，再从本仓库安装。",
+    "Changelog": "设置只留四个常用开关，可切换中文和英文。新安装默认开启同步 VFX 和内置播放，输入 /slotfx 打开总开关就能用。已在使用的配置保留原设置。",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.7.0.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.7.0.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.8.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.8.0.zip",
     "IconUrl": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/icon.png",
-    "LastUpdate": 1797306720
+    "LastUpdate": 1797335880
   }
 ]
