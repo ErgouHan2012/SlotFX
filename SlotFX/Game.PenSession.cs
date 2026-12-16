@@ -119,9 +119,9 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
     private bool Accepts(ActorId actor,bool self){
         if(scene==PlaybackScene.World)return !actor.IsPose;
         if(!actor.IsPose)return scene==PlaybackScene.Cutscene&&actor.Index<200&&(actor.Index==0)==self;
-        if(actor.Index is <GPoseActors.LocalSlot or >=GPoseActors.End||
-           actor.PoseSource.Index>=200||(actor.PoseSource.Index==0)!=self)return false;
-        return scene==PlaybackScene.Cutscene||(actor.Index==GPoseActors.LocalSlot)==self;
+        return actor.Index is >=GPoseActors.First and <GPoseActors.End&&
+            actor.PoseSource.Index<GPoseActors.First&&(actor.PoseSource.Index==0)==self&&
+            actor.PoseSource.Story==(scene==PlaybackScene.Cutscene)&&actor.SourceAddress!=actor.Address;
     }
     private int epoch,remaining,active;
     private long bytes;

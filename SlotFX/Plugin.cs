@@ -191,7 +191,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 activity="运行异常，已停止";
                 Report(activity+" · "+e.GetBaseException().Message);
                 log.Error(e,"SlotFX update failed");
-            }
+            }finally{poseActors.FinishFrame();}
         }
     }
     private void Advance(){
@@ -236,18 +236,26 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         var player=objects.LocalPlayer;
         pen.Events.Target(preview?0:player?.Address??0);
-        IGameObject? subject=mode switch {
-            PlaybackScene.GPose=>poseActors.Local(player),
-            PlaybackScene.Cutscene=>poseActors.CutsceneLocal(player),
-            _=>player
-        };
+        IGameObject? subject=null;
         string prefix=story?"过场 · ":"GPose · ";
         if(preview){
             Array.Clear(selfGear);selfHands=default;
-            if(subject!=null&&player!=null){
-                localState=story&&subject.Address==player.Address
-                    ?Scene.Read(player,zone,selfGear,out self,out localRoot,out selfHands)
-                    :Scene.ReadPose(subject,player,zone,selfGear,out self,out localRoot,out selfHands,story);
+            poseActors.Scan(player,story);
+            foreach(var link in poseActors.Links){
+                if(link.Source.ObjectIndex!=0)continue;
+                if(localState==Scene.Status.Ready){
+                    poseActors.Mark(link.Copy.ObjectIndex,GPoseActors.Result.Duplicate);continue;
+                }
+                subject=link.Copy;
+                localState=Scene.ReadPose(link.Copy,link.Source,zone,selfGear,out self,out localRoot,out selfHands,story);
+                if(localState==Scene.Status.Ready)poseActors.ChooseLocal(link);
+                else poseActors.Mark(link.Copy.ObjectIndex,GPoseActors.Result.Hidden);
+            }
+            // Dialogue may use the visible original. GPose must never render
+            // on a hidden world actor when its copy has not been resolved.
+            if(story&&subject==null&&poseActors.HasOriginal){
+                subject=player;
+                localState=Scene.Read(player!,zone,selfGear,out self,out localRoot,out selfHands);
             }
             activity=subject==null?(story?"过场 · 等待角色":"GPose · 等待合影角色"):prefix+Scene.Reason(localState);
         }else{
@@ -258,9 +266,11 @@ public sealed partial class Plugin : IDalamudPlugin
             if(mounted)Stop();
             activity="已停用 · "+activity;return;
         }
-        // Hiding the local subject in GPose should not hide visible paired actors.
+        // A hidden, missing or loading self copy cannot gate a verified peer.
         bool localVisible=localState==Scene.Status.Ready;
-        if(player==null||subject==null||!localVisible&&!(preview&&localState==Scene.Status.NotVisible&&config.PenRemote)){
+        bool mayShowPeers=preview&&config.PenRemote&&poseActors.HasOriginal&&
+            poseActors.Links.Any(link=>link.Source.ObjectIndex!=0);
+        if(player==null||!localVisible&&!mayShowPeers){
             if(mounted)Stop();
             return;
         }
@@ -282,19 +292,40 @@ public sealed partial class Plugin : IDalamudPlugin
         pen.Begin(now,self,mode);
         if(localVisible){
             pen.Observe(playback,self,selfGear,localRoot,true,preview?default:pen.ReadStand(self,player.Position,localRoot,true),selfHands);
+            if(self.IsPose&&config.PenSelf)poseActors.Mark(self.Index,
+                pen.LocalPoseResolved?GPoseActors.Result.Collection:GPoseActors.Result.NoCollection);
             foreach(var choice in mine){
                 var gear=selfGear[(int)choice.Binding.Slot];
                 playback.Offer(preview?choice with{Shared=false}:choice,new ActorSample(self,localRoot,true,gear,true));
             }
         }
-        if(pairedReady&&preview&&config.PenRemote){
-            foreach(var copy in objects.ClientObjects){
-                if(poseActors.Original(copy,story) is not {} source||source.ObjectIndex==0||poseActors.Claimed(source.ObjectIndex)||
-                   !pairs.HandledActor(source.Address)||
-                   !(Vector3.DistanceSquared(subject.Position,copy.Position)<=config.Range*config.Range))continue;
-                if(Scene.ReadPose(copy,source,zone,otherGear,out var id,out var anchor,out var hands,story)!=Scene.Status.Ready)continue;
-                poseActors.Claim(source.ObjectIndex);
+        if(preview&&config.PenRemote){
+            foreach(var link in poseActors.Links){
+                var source=link.Source;var copy=link.Copy;
+                if(source.ObjectIndex==0)continue;
+                var slot=copy.ObjectIndex;
+                if(!pairedReady||!pairs.HandledActor(source.Address)){
+                    poseActors.Mark(slot,GPoseActors.Result.NotPaired);continue;
+                }
+                if(poseActors.Claimed(source.ObjectIndex)){
+                    poseActors.Mark(slot,GPoseActors.Result.Duplicate);continue;
+                }
+                float distance=localVisible&&subject!=null
+                    ?Vector3.DistanceSquared(subject.Position,copy.Position)
+                    :Vector3.DistanceSquared(player.Position,source.Position);
+                if(!(distance<=config.Range*config.Range)){
+                    poseActors.Mark(slot,GPoseActors.Result.Distance);continue;
+                }
+                if(Scene.ReadPose(copy,source,zone,otherGear,out var id,out var anchor,out var hands,story)!=Scene.Status.Ready){
+                    poseActors.Mark(slot,GPoseActors.Result.Hidden);continue;
+                }
+                var previous=pen.RemotePoseResolved;
+                poseActors.Observe(source.ObjectIndex);
                 pen.Observe(playback,id,otherGear,anchor,false,default,hands);
+                if(pen.RemotePoseResolved>previous){
+                    poseActors.Claim(source.ObjectIndex);
+                    poseActors.Mark(slot,GPoseActors.Result.Collection);
+                }else poseActors.Mark(slot,GPoseActors.Result.NoCollection);
             }
         }
         if(pairedReady&&(!preview||story&&!self.IsPose&&localVisible&&config.PenRemote)){
@@ -322,7 +353,7 @@ public sealed partial class Plugin : IDalamudPlugin
         else activity="正在播放";
         if(preview){
             if(playback.Running.Count==0){
-                if(!localVisible)activity=Scene.Reason(localState);
+                if(!localVisible)activity=subject==null?(story?"等待角色":"等待合影角色"):Scene.Reason(localState);
                 else if(self.IsPose&&config.PenSelf&&pen.Connected&&!pen.LocalPoseResolved)
                     activity=story?"等待过场角色的收藏集":"等待合影角色的收藏集";
             }

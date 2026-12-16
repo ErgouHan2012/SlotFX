@@ -24,11 +24,13 @@ public sealed partial class Plugin
         rows.Add(T($"GPose {signals.GPose} · 过场标记 {flags} · 过场隐藏 {config.HideInCutscenes}",
             $"GPose {signals.GPose} · cutscene flags {flags} · hide in cutscenes {config.HideInCutscenes}"));
         if(mode==PlaybackScene.World||mode==PlaybackScene.Cutscene&&config.HideInCutscenes)return;
-        string kind=self.IsPose?(poseActors.LocalFallback?T("本人预留位","reserved"):T("分身映射","mapped")):
+        string kind=self.IsPose?(poseActors.LocalFallback?T("身份核对","identity match"):T("分身映射","mapped")):
             localState==Scene.Status.Ready?T("本人原角色","world actor"):T("等待角色","waiting");
         string name=mode==PlaybackScene.GPose?"GPose":T("过场","Cutscene");
-        rows.Add(T($"{name} · 本人对象 {self.Index} · {kind} · 本人收藏集 {pen.LocalPoseResolved} · 配对收藏集 {pen.RemotePoseResolved}/{poseActors.Peers} · 同步星点暂停",
-            $"{name} · self object {self.Index} · {kind} · self collection {pen.LocalPoseResolved} · peer collections {pen.RemotePoseResolved}/{poseActors.Peers} · sync marker paused"));
+        string slot=localState==Scene.Status.Ready?self.Index.ToString():"—";
+        rows.Add(T($"{name} · 本人对象 {slot} · {kind} · 本人收藏集 {pen.LocalPoseResolved} · 配对收藏集 {pen.RemotePoseResolved}/{poseActors.Peers} · 同步星点暂停",
+            $"{name} · self object {slot} · {kind} · self collection {pen.LocalPoseResolved} · peer collections {pen.RemotePoseResolved}/{poseActors.Peers} · sync marker paused"));
+        rows.Add(T("分身 → 原角色    ","Copy → original    ")+poseActors.Describe(english));
     }
     private string PenSummary(){
         var rows=new List<string>{

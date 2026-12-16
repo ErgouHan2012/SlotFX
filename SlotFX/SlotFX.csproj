@@ -13,7 +13,7 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyName>SlotFX</AssemblyName>
-    <Version>0.3.9.3</Version>
+    <Version>0.3.9.4</Version>
     <DalamudApiLevel>15</DalamudApiLevel>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and '$(DALAMUD_HOME)' != ''">$(DALAMUD_HOME)</DalamudLibPath>

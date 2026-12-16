@@ -35,6 +35,8 @@ internal sealed class PenResolver(IDalamudPluginInterface pi,Vfx vfx)
     private ICallGateSubscriber<int,(bool,bool,(Guid,string))>? objectCollection;
     private (nint,(Guid,string)) DrawInfo(nint draw)=>
         (drawInfo??=pi.GetIpcSubscriber<nint,(nint,(Guid,string))>("Penumbra.GetDrawObjectInfo.V5")).InvokeFunc(draw);
+    private (bool,bool,(Guid,string)) CollectionInfo(int index)=>
+        (objectCollection??=pi.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5")).InvokeFunc(index);
     private double refresh;
     internal bool Enabled()=>pi.GetIpcSubscriber<bool>("Penumbra.GetEnabledState").InvokeFunc();
     internal bool Collection(ActorId a,bool self,double now,out Guid id){
@@ -44,15 +46,20 @@ internal sealed class PenResolver(IDalamudPluginInterface pi,Vfx vfx)
             var (owner,(drawCollection,_))=DrawInfo(a.Draw);
             id=drawCollection;
             if(owner!=a.Address||id==Guid.Empty)return false;
-            // PenSession checks the 201 reservation in GPose. Story copies
-            // can use other slots, after an explicit local parent match.
-            if(self)return a.PoseSource.Index==0&&a.Index is >=GPoseActors.LocalSlot and <GPoseActors.End;
+            if(self)return a.PoseSource.Index==0&&a.Index is >=GPoseActors.First and <GPoseActors.End;
             var s=a.PoseSource;
             if(s.Index is 0 or >=200)return false;
+            if(s.Draw==0){
+                // GPose may unload the original draw object. Keep the live
+                // source requirement. For masked assignments Resolve also
+                // verifies each non-default file against the original actor.
+                var (present,masked,(sourceId,_))=CollectionInfo(s.Index);
+                return present&&Temporary(id,now)&&(masked||sourceId==id);
+            }
             var source=new ActorId(s.GameId,s.Index,s.Address,s.Draw,0,a.Territory);
             return Collection(source,false,now,out var original)&&original==id;
         }
-        var (valid,assigned,(coll,_))=(objectCollection??=pi.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5")).InvokeFunc(a.Index);
+        var (valid,assigned,(coll,_))=CollectionInfo(a.Index);
         id=coll;
         if(!valid||self)return valid;
         // In Penumbra 1.7 the second flag means an explicit permanent individual setting.
@@ -63,6 +70,9 @@ internal sealed class PenResolver(IDalamudPluginInterface pi,Vfx vfx)
             if(owner!=a.Address)return false;
             id=actual;
         }
+        return Temporary(id,now);
+    }
+    private bool Temporary(Guid id,double now){
         if(id==Guid.Empty)return false;
         if(permanent==null||now>=refresh){
             var stored=pi.GetIpcSubscriber<Dictionary<Guid,string>>("Penumbra.GetCollections.V5").InvokeFunc();
@@ -76,6 +86,8 @@ internal sealed class PenResolver(IDalamudPluginInterface pi,Vfx vfx)
         string path=vfx.GamePath(game,actor.Index);
         if(string.IsNullOrWhiteSpace(path)||!Path.IsPathFullyQualified(path))return null;
         if(!self&&(Same(path,vfx.DefaultPath(game))||Same(path,vfx.PlayerPath(game))))return null;
+        if(!self&&actor.IsPose&&actor.PoseSource.Draw==0&&
+           !Same(path,vfx.GamePath(game,actor.PoseSource.Index)))return null;
         return PenFile.From(path,limit);
     }
     internal PenFile? Entry(PenEntry e,bool actorRoute){
