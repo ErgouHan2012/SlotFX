@@ -2,7 +2,7 @@
 
 # SlotFX · 装备特效 / Equipment Effects
 
-[安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.10.0.zip)**
+[安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)**
 
 ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
@@ -29,7 +29,7 @@ ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ### 作者指南
 
-**[下载 SlotFX Studio 0.3.10.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.10.0.zip)** · [安装 .NET 10 桌面运行时（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)
+**[下载 SlotFX Studio 0.3.11.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)** · [安装 .NET 10 桌面运行时（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)
 
 #### 做一枚戴上就会出现星潮鳐的戒指
 
@@ -43,7 +43,9 @@ ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
 2. 点「导入光效」，一起选 AVFX 和它引用的自定义 ATEX。想让光点跟着尾巴动，就选「位置跟随」，再把「目标挂点」设成尾尖骨骼。
 3. 点「导出工程 ZIP」，把 ZIP 拖进桌面工具。填作者名，选装备，导出 PMP。把 PMP 发给玩家，注明触发装备。工程 ZIP 留给自己修改。
 
-**怎么选装备？** 输入装备名或物品 ID，点「搜索」，选中结果。手填时，在游戏里打开 `/slotfx` → 更多 → 当前外观，照着填模型号和变体。主副手还要填部件号。
+**怎么选装备？** 桌面工具和网页编辑器都内置了国服装备表。输入中文名或物品 ID，点「搜索」选装备。也可以照着 `/slotfx` → 更多 → 当前外观手填编号。
+
+**面部配饰**　选「面部配饰」浏览款式，或搜 `44259` 选椭圆眼镜。可用全部配色触发，也可以只选金框。游戏里需要支持面部配饰的 SlotFX。
 
 #### 已经有 PMP
 
@@ -59,7 +61,7 @@ ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
 <details>
 <summary>第一次转换情感动作或站姿 PMP</summary>
 
-拖入原包后展开「游戏目录与转换工具」。选择装有 NumPy 的 Python 3.11+、PowerShell 7.6+ 的 `pwsh.exe` 和 TexTools 的 `xivModdingFramework.dll`。情感动作或有独立动画的道具还要选含 `blenderassist.exe` 和 `tofbx.exe` 的 BlenderAssist 文件夹。工具从国服卫月读取 `BCnEncoder.dll`。
+拖入原包后展开「高级选项」。选择装有 NumPy 的 Python 3.11+、PowerShell 7.6+ 的 `pwsh.exe` 和 TexTools 的 `xivModdingFramework.dll`。情感动作或有独立动画的道具还要选含 `blenderassist.exe` 和 `tofbx.exe` 的 BlenderAssist 文件夹。工具从国服卫月读取 `BCnEncoder.dll`。
 
 </details>
 
@@ -86,7 +88,7 @@ To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allo
 
 ### Creator guide
 
-**[Download Studio 0.3.10.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.10.0.zip)** · [Install .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+**[Download Studio 0.3.11.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)** · [Install .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 
 #### Make a ring that summons StarRay
 
@@ -100,7 +102,9 @@ To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allo
 2. Use **导入光效** to select an AVFX file and its custom ATEX textures together. To attach a light to a tail, choose **位置跟随** and select the tail bone under **目标挂点**.
 3. Click **导出工程 ZIP** and drag the ZIP into Studio. Enter your name, choose the gear and click **导出 PMP**. Send players the PMP and the trigger. Keep the ZIP for edits.
 
-**Pick gear.** Search by Chinese item name or item ID with **搜索**. You can also copy the model and variant from `/slotfx` → **More → Current appearance**. Main and off hands need the part ID too.
+Both editors include the Chinese gear list. Search offline by Chinese name or item ID with **搜索**. You can also copy the numbers from `/slotfx` → **More → Current appearance**.
+
+For **facewear**, select **面部配饰** to browse styles or search for `44259`. Pick **全部配色** for all colors or **金框椭圆眼镜** for the gold frame only. Playback requires a version of SlotFX that supports facewear.
 
 #### Start from an existing PMP
 
@@ -116,7 +120,7 @@ Finish with **导出 PMP** (Export PMP).
 <details>
 <summary>First-time setup for emote and idle conversion</summary>
 
-Drop the original PMP into Studio and open **游戏目录与转换工具**. Select Python 3.11+ with NumPy, PowerShell 7.6+ (`pwsh.exe`) and the TexTools framework (`xivModdingFramework.dll`). Emotes and independently animated props also need the BlenderAssist folder containing `blenderassist.exe` and `tofbx.exe`. Studio reads `BCnEncoder.dll` from Dalamud CN.
+Drop the original PMP into Studio and open **高级选项**. Select Python 3.11+ with NumPy, PowerShell 7.6+ (`pwsh.exe`) and the TexTools framework (`xivModdingFramework.dll`). Emotes and independently animated props also need the BlenderAssist folder containing `blenderassist.exe` and `tofbx.exe`. Studio reads `BCnEncoder.dll` from Dalamud CN.
 
 </details>
 
@@ -128,6 +132,6 @@ Drop the original PMP into Studio and open **游戏目录与转换工具**. Sele
 | File | SHA-256 |
 | --- | --- |
 | `SlotFX-0.3.9.4.zip` | `c83162e69e29251b72c33c428e9e245769b4c9926c770a984a17c34dcd011bda` |
-| `SlotFX-Studio-0.3.10.0.zip` | `ff43db4403e583ffd1105adb384ea4b156a2af7a854cad6b94834a7aeaad04dd` |
+| `SlotFX-Studio-0.3.11.0.zip` | `cd25d50aa52c008445e663a975d993841051ba94a966cba8d371a7246cbe24be` |
 
 </details>
