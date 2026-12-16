@@ -31,16 +31,35 @@ internal readonly record struct PenFile(string Path,long Length,long Stamp)
 internal sealed class PenResolver(IDalamudPluginInterface pi,Vfx vfx)
 {
     private HashSet<Guid>? permanent;
+    private ICallGateSubscriber<nint,(nint,(Guid,string))>? drawInfo;
+    private ICallGateSubscriber<int,(bool,bool,(Guid,string))>? objectCollection;
+    private (nint,(Guid,string)) DrawInfo(nint draw)=>
+        (drawInfo??=pi.GetIpcSubscriber<nint,(nint,(Guid,string))>("Penumbra.GetDrawObjectInfo.V5")).InvokeFunc(draw);
     private double refresh;
     internal bool Enabled()=>pi.GetIpcSubscriber<bool>("Penumbra.GetEnabledState").InvokeFunc();
     internal bool Collection(ActorId a,bool self,double now,out Guid id){
-        var (valid,assigned,(coll,_))=pi.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(a.Index);
+        if(a.IsPose){
+            // Resolve files and spawn AVFX on the SAME object. An override on
+            // a pose model must never grant another player's sync permissions.
+            var (owner,(drawCollection,_))=DrawInfo(a.Draw);
+            id=drawCollection;
+            if(owner!=a.Address||id==Guid.Empty)return false;
+            // PenSession checks the 201 reservation in GPose. Story copies
+            // can use other slots, after an explicit local parent match.
+            if(self)return a.PoseSource.Index==0&&a.Index is >=GPoseActors.LocalSlot and <GPoseActors.End;
+            var s=a.PoseSource;
+            if(s.Index is 0 or >=200)return false;
+            var source=new ActorId(s.GameId,s.Index,s.Address,s.Draw,0,a.Territory);
+            return Collection(source,false,now,out var original)&&original==id;
+        }
+        var (valid,assigned,(coll,_))=(objectCollection??=pi.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5")).InvokeFunc(a.Index);
         id=coll;
         if(!valid||self)return valid;
         // In Penumbra 1.7 the second flag means an explicit permanent individual setting.
         // Mare uses a temporary collection. A permanent setting can mask its effective ID.
         if(assigned){
-            var (owner,(actual,_))=pi.GetIpcSubscriber<nint,(nint,(Guid,string))>("Penumbra.GetDrawObjectInfo.V5").InvokeFunc(a.Draw);
+            if(a.Draw==0)return false;
+            var (owner,(actual,_))=DrawInfo(a.Draw);
             if(owner!=a.Address)return false;
             id=actual;
         }

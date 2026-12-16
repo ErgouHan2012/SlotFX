@@ -1,7 +1,15 @@
 namespace SlotFX.Core;
 
 // Draw identity is part of the key. No actor pointer is reused after a redraw.
-internal readonly record struct ActorId(ulong GameId,ushort Index,nint Address,nint Draw,nint Skeleton,uint Territory);
+internal readonly record struct PoseSource(ulong GameId,ushort Index,nint Address,nint Draw);
+internal readonly record struct ActorId(ulong GameId,ushort Index,nint Address,nint Draw,nint Skeleton,uint Territory)
+{
+    // A pose copy owns its geometry and handles. The world actor authorizes it.
+    // Include both identities in equality so an index reused after a redraw cannot inherit a lease.
+    internal PoseSource PoseSource {get;init;}
+    internal bool IsPose=>PoseSource.Address!=0;
+    internal nint SourceAddress=>IsPose?PoseSource.Address:Address;
+}
 internal readonly record struct ActorSample(ActorId Key,Matrix4x4 Root,bool Self,Gear Gear,bool Authorized);
 internal sealed record Choice(Project Project,Binding Binding,bool Enabled,bool ShowMesh,bool ShowFx,bool Shared,uint MuteMask,float Scale,Vector3 Offset,Clip? LocalClip=null,float ModelDelay=0)
 {

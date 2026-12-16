@@ -28,7 +28,7 @@ internal sealed partial class PenSession
     internal bool HasEntryVfx {
         get{foreach(var e in entries.Values)if(IsArmed(e))return true;return false;}
     }
-    internal bool CanArm(PenEntry e)=>(e.Slot!=Slot.Standing||e.StandReady)&&settings.PenSelf&&e.Self&&e.ActorRoute&&!e.EquipmentRoute&&
+    internal bool CanArm(PenEntry e)=>!InPreview&&!e.Actor.IsPose&&(e.Slot!=Slot.Standing||e.StandReady)&&settings.PenSelf&&e.Self&&e.ActorRoute&&!e.EquipmentRoute&&
         e.Header is {NativeInputs:true}&&e.Mesh!=null&&settings.ForPen(e.Mesh.Work).Active;
     internal void Arm(PenEntry e){
         if(!CanArm(e)||now<nextManual||IsArmed(e)||e.EntryEffect!=null)return;
@@ -39,7 +39,7 @@ internal sealed partial class PenSession
     private void UpdateSender(ActorId local){
         bool sync=settings.SyncVfx;
         bool previous=autoSender;
-        autoSender=sync&&settings.PenAutoSync&&settings.Enabled&&settings.PenSelf&&settings.PenLights&&
+        autoSender=!InPreview&&sync&&settings.PenAutoSync&&settings.Enabled&&settings.PenSelf&&settings.PenLights&&
                    pairing.HasPeer(local.Address);
         if(!autoSender&&(previous||hadSync&&!sync)){
             foreach(var e in entries.Values){
@@ -55,6 +55,11 @@ internal sealed partial class PenSession
     // The paired client continues to read its own temporary collection. No transfer IPC.
     private void CheckEntry(PenEntry e,Vector3 at,bool play,Playback playback){
         var h=e.Header!;
+        if(InPreview){
+            e.PauseEntry();
+            e.EntryStatus="只预览，不发送同步星点";
+            return;
+        }
         if(!play||!CanArm(e)){
             e.PauseEntry();
             e.EntryStatus=!h.NativeInputs?"旧版作品，仅本机读取，不能启用新版星点":"同步星点未启用";

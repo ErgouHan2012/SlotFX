@@ -1,5 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
@@ -25,6 +26,9 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly Configuration config;
     private readonly Vfx vfx;
     private readonly Pairing pairs;
+    private readonly GPoseActors poseActors;
+    private PlaybackScene mode;
+    private SceneSignals signals;
     private readonly PenSession pen;
     private readonly Playback playback;
     private readonly object gate=new();
@@ -63,6 +67,7 @@ public sealed partial class Plugin : IDalamudPlugin
         config.Sanitize();
         vfx=new Vfx(pi,data,objects,Report);
         pairs=new Pairing(pi,vfx,PlayerAddresses);
+        poseActors=new GPoseActors(pi,objects);
         pen=new PenSession(pi,vfx,config,pairs,new NativeFxFactory(scanner,interop,framework).Open){RequireUpload=true};
         playback=new Playback(pen,Report);
         try{
@@ -72,6 +77,10 @@ public sealed partial class Plugin : IDalamudPlugin
             commandRegistered=commands.AddHandler(Command,commandInfo);
             if(!commandRegistered)Report("命令 /slotfx 已被占用，请从插件列表打开设置");
             pi.UiBuilder.DisableUserUiHide=true;
+            pi.UiBuilder.DisableGposeUiHide=true;
+            // The host may classify GPose as a cutscene as well. Keep the draw
+            // callback available and let the frame's scene policy gate playback.
+            pi.UiBuilder.DisableCutsceneUiHide=true;
             pi.UiBuilder.Draw+=Draw;
             pi.UiBuilder.OpenMainUi+=Open;
             pi.UiBuilder.OpenConfigUi+=Open;
@@ -126,6 +135,7 @@ public sealed partial class Plugin : IDalamudPlugin
         meshFrames.Clear();
         playback.Clear();
         pen.Reset();
+        poseActors.Reset();
         if(mounted){vfx.Revoke();mounted=false;}
         pairs.Reset();
         mine.Clear();others.Clear();
@@ -167,10 +177,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if(!Scene.CanReadScene)return Scene.Reason(Scene.Status.IncompatibleLayout);
         if(!client.IsLoggedIn||framework.IsFrameworkUnloading||condition[ConditionFlag.LoggingOut])return "等待登录";
         if(client.IsPvP)return "对战区域已暂停";
-        if(client.IsGPosing)return "集体动作模式已暂停";
         if(condition[ConditionFlag.BetweenAreas]||condition[ConditionFlag.BetweenAreas51])return "等待切换区域";
-        if(condition[ConditionFlag.WatchingCutscene]||condition[ConditionFlag.WatchingCutscene78]||
-           condition[ConditionFlag.OccupiedInCutSceneEvent]||pi.UiBuilder.CutsceneActive)return "过场期间已暂停";
         return null;
     }
     private void Update(IFramework _)
@@ -201,27 +208,59 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         localState=Scene.Status.Inactive;self=default;localRoot=default;
         meshFrames.Clear();
+        signals=default;
         if(!config.Enabled&&!settingsWindow.IsOpen){
             if(mounted)Stop();
+            mode=PlaybackScene.World;
             activity="已停用";return;
         }
         var pause=PauseReason();
         if(pause!=null){
             activity=pause;
             if(mounted)Stop();
+            mode=PlaybackScene.World;
             return;
         }
+        signals=new(client.IsGPosing,condition[ConditionFlag.OccupiedInCutSceneEvent],
+            condition[ConditionFlag.WatchingCutscene],condition[ConditionFlag.WatchingCutscene78],pi.UiBuilder.CutsceneActive);
         uint zone=client.TerritoryType;
-        if(territory!=zone){Stop();territory=zone;}
+        if(territory!=zone||mode!=signals.Mode){
+            Stop();territory=zone;mode=signals.Mode;
+            Array.Clear(selfGear);selfHands=default;
+        }
+        bool preview=mode!=PlaybackScene.World;
+        bool story=mode==PlaybackScene.Cutscene;
+        if(story&&config.HideInCutscenes){
+            if(mounted)Stop();
+            activity="过场期间已暂停";return;
+        }
         var player=objects.LocalPlayer;
-        pen.Events.Target(player?.Address??0);
-        if(player!=null)localState=Scene.Read(player,zone,selfGear,out self,out localRoot,out selfHands);
-        activity=Scene.Reason(localState);
+        pen.Events.Target(preview?0:player?.Address??0);
+        IGameObject? subject=mode switch {
+            PlaybackScene.GPose=>poseActors.Local(player),
+            PlaybackScene.Cutscene=>poseActors.CutsceneLocal(player),
+            _=>player
+        };
+        string prefix=story?"过场 · ":"GPose · ";
+        if(preview){
+            Array.Clear(selfGear);selfHands=default;
+            if(subject!=null&&player!=null){
+                localState=story&&subject.Address==player.Address
+                    ?Scene.Read(player,zone,selfGear,out self,out localRoot,out selfHands)
+                    :Scene.ReadPose(subject,player,zone,selfGear,out self,out localRoot,out selfHands,story);
+            }
+            activity=subject==null?(story?"过场 · 等待角色":"GPose · 等待合影角色"):prefix+Scene.Reason(localState);
+        }else{
+            if(player!=null)localState=Scene.Read(player,zone,selfGear,out self,out localRoot,out selfHands);
+            activity=Scene.Reason(localState);
+        }
         if(!config.Enabled){
             if(mounted)Stop();
             activity="已停用 · "+activity;return;
         }
-        if(localState!=Scene.Status.Ready||player==null){
+        // Hiding the local subject in GPose should not hide visible paired actors.
+        bool localVisible=localState==Scene.Status.Ready;
+        if(player==null||subject==null||!localVisible&&!(preview&&localState==Scene.Status.NotVisible&&config.PenRemote)){
             if(mounted)Stop();
             return;
         }
@@ -232,7 +271,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if(restart){playback.Clear();restart=false;}
         if(refreshPen){playback.Clear();pen.Reset();refreshPen=false;}
         if(dirty)Prepare();
-        if(settingsWindow.IsOpen && advanced && (uint)selected<catalog.Projects.Length && (now>=nextSenderCheck||senderProject!=catalog.Projects[selected])){
+        if(!preview && settingsWindow.IsOpen && advanced && (uint)selected<catalog.Projects.Length && (now>=nextSenderCheck||senderProject!=catalog.Projects[selected])){
             nextSenderCheck=now+1;
             senderProject=catalog.Projects[selected];
             senderInfo=config.For(senderProject).Trusted(senderProject)
@@ -240,20 +279,34 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         playback.Begin(config.MaxInstances,config.MaxLayers,400000);
         bool pairedReady=(others.Count!=0||config.PenRemote)&&pairs.Poll(now);
-        pen.Begin(now,self);
-        pen.Observe(playback,self,selfGear,localRoot,true,pen.ReadStand(self,player.Position,localRoot,true),selfHands);
-        foreach(var choice in mine){
-            var gear=selfGear[(int)choice.Binding.Slot];
-            playback.Offer(choice,new ActorSample(self,localRoot,true,gear,true));
+        pen.Begin(now,self,mode);
+        if(localVisible){
+            pen.Observe(playback,self,selfGear,localRoot,true,preview?default:pen.ReadStand(self,player.Position,localRoot,true),selfHands);
+            foreach(var choice in mine){
+                var gear=selfGear[(int)choice.Binding.Slot];
+                playback.Offer(preview?choice with{Shared=false}:choice,new ActorSample(self,localRoot,true,gear,true));
+            }
         }
-        if(pairedReady){
+        if(pairedReady&&preview&&config.PenRemote){
+            foreach(var copy in objects.ClientObjects){
+                if(poseActors.Original(copy,story) is not {} source||source.ObjectIndex==0||poseActors.Claimed(source.ObjectIndex)||
+                   !pairs.HandledActor(source.Address)||
+                   !(Vector3.DistanceSquared(subject.Position,copy.Position)<=config.Range*config.Range))continue;
+                if(Scene.ReadPose(copy,source,zone,otherGear,out var id,out var anchor,out var hands,story)!=Scene.Status.Ready)continue;
+                poseActors.Claim(source.ObjectIndex);
+                pen.Observe(playback,id,otherGear,anchor,false,default,hands);
+            }
+        }
+        if(pairedReady&&(!preview||story&&!self.IsPose&&localVisible&&config.PenRemote)){
             var origin=player.Position;
             foreach(var candidate in objects.PlayerObjects){
-                if(candidate is not IPlayerCharacter remote || remote.Address==self.Address ||
+                if(candidate is not IPlayerCharacter remote || remote.Address==player.Address ||
+                   (story&&poseActors.Claimed(remote.ObjectIndex))||
                    !pairs.HandledActor(remote.Address)||!remote.IsValid()||
                    Vector3.DistanceSquared(origin,remote.Position)>config.Range*config.Range)continue;
                 if(Scene.Read(remote,zone,otherGear,out var id,out var rootOfPlayer,out var otherHands)!=Scene.Status.Ready)continue;
-                pen.Observe(playback,id,otherGear,rootOfPlayer,false,pen.ReadStand(id,remote.Position,rootOfPlayer,false),otherHands);
+                pen.Observe(playback,id,otherGear,rootOfPlayer,false,story?default:pen.ReadStand(id,remote.Position,rootOfPlayer,false),otherHands);
+                if(story)continue;
                 foreach(var choice in others){
                     var gear=otherGear[(int)choice.Binding.Slot];
                     if(pairs.Permit(choice,id,gear,true))
@@ -267,6 +320,14 @@ public sealed partial class Plugin : IDalamudPlugin
         if(playback.Running.Count==0&&pen.Entries.Any())activity=pen.Entries.First().Status;
         else if(playback.Running.Count==0)activity=config.PenSelf?"等待 Penumbra 装备作品":"等待匹配的装备外观";
         else activity="正在播放";
+        if(preview){
+            if(playback.Running.Count==0){
+                if(!localVisible)activity=Scene.Reason(localState);
+                else if(self.IsPose&&config.PenSelf&&pen.Connected&&!pen.LocalPoseResolved)
+                    activity=story?"等待过场角色的收藏集":"等待合影角色的收藏集";
+            }
+            activity=prefix+activity;
+        }
     }
     public void Dispose(){
         if(disposed)return;

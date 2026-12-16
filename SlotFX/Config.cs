@@ -13,6 +13,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool PenSelf=true, PenLights=true, PenRemote=true, PenRemoteLights=true;
     public bool PenClock=true, LegacyFolders;
     public bool PenBuiltin=true;
+    public bool HideInCutscenes=true;
     // One switch on the player page. Advanced users may still select models only.
     internal bool SyncVfx {
         get=>PenRemote && PenRemoteLights;

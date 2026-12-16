@@ -50,6 +50,13 @@ public sealed partial class Plugin
     private string BriefStatus(){
         if(!config.Enabled)return T("已停用","Off");
         if(!Scene.CanReadScene)return T("需要更新插件","Update required");
+        if(mode==PlaybackScene.Cutscene&&activity=="过场期间已暂停")
+            return T("过场中已隐藏","Hidden in cutscenes");
+        if(mode==PlaybackScene.GPose&&activity.StartsWith("GPose",StringComparison.Ordinal)){
+            if(playback.Running.Count!=0&&!graphicsFailed)return T("合影中","GPose");
+            if(localState!=Scene.Status.Ready)return T("等待合影角色","Waiting for GPose");
+            if(config.PenSelf&&pen.Connected&&!pen.LocalPoseResolved)return T("等待收藏集","Waiting for collection");
+        }
         if(localState!=Scene.Status.Ready)return T("已暂停","Paused");
         if(graphicsFailed)return T("模型已暂停","Models paused");
         if(playback.Running.Count!=0)return T("正在播放","Playing");
@@ -88,6 +95,7 @@ public sealed partial class Plugin
         if(ImGui.Checkbox(T("内置 VFX 播放###builtin","Use built-in VFX player###builtin"),ref config.PenBuiltin)){
             refreshPen=true;Changed();
         }
+        Flag(T("过场动画中隐藏特效###hideCutscenes","Hide effects in cutscenes###hideCutscenes"),ref config.HideInCutscenes);
         Divider();
         ImGui.AlignTextToFramePadding();
         ImGui.TextDisabled(BriefStatus());

@@ -19,6 +19,17 @@ public sealed partial class Plugin
         if(!Scene.CanReadScene)return "结构检查未通过，尚未读取配对角色";
         return $"接收端统计 · 范围内 {r.Seen} 人 · 有临时收藏集 {r.Eligible} 人 · 已见入口 {r.Roots} 件 · 已还原 {pen.Remote} 件";
     }
+    private void SceneRows(List<string> rows){
+        var flags=$"35/{signals.Event35} 58/{signals.Movie58} 78/{signals.Movie78} UI/{signals.Host}";
+        rows.Add(T($"GPose {signals.GPose} · 过场标记 {flags} · 过场隐藏 {config.HideInCutscenes}",
+            $"GPose {signals.GPose} · cutscene flags {flags} · hide in cutscenes {config.HideInCutscenes}"));
+        if(mode==PlaybackScene.World||mode==PlaybackScene.Cutscene&&config.HideInCutscenes)return;
+        string kind=self.IsPose?(poseActors.LocalFallback?T("本人预留位","reserved"):T("分身映射","mapped")):
+            localState==Scene.Status.Ready?T("本人原角色","world actor"):T("等待角色","waiting");
+        string name=mode==PlaybackScene.GPose?"GPose":T("过场","Cutscene");
+        rows.Add(T($"{name} · 本人对象 {self.Index} · {kind} · 本人收藏集 {pen.LocalPoseResolved} · 配对收藏集 {pen.RemotePoseResolved}/{poseActors.Peers} · 同步星点暂停",
+            $"{name} · self object {self.Index} · {kind} · self collection {pen.LocalPoseResolved} · peer collections {pen.RemotePoseResolved}/{poseActors.Peers} · sync marker paused"));
+    }
     private string PenSummary(){
         var rows=new List<string>{
             $"SlotFX {typeof(Plugin).Assembly.GetName().Version} · 总开关 {config.Enabled} · {activity} · {graphics}",
@@ -30,6 +41,7 @@ public sealed partial class Plugin
             Reception(),
             $"播放 {playback.Running.Count} 件 · 额外光效 {playback.ActiveLayers} 层 · 超出预算 {playback.Skipped} 件 / {playback.Suppressed} 层"
         };
+        SceneRows(rows);
         foreach(var e in pen.Entries){
             var kind=e.Self?"本人":"远端";
             rows.Add($"{kind} {Slots[(int)e.Slot]} {e.Gear} · {e.Route} · {e.Status} {e.Mesh?.Labels.Name??e.Header?.Id??"-"} {e.Header?.Fingerprint[..12]??"-"}");
@@ -39,7 +51,7 @@ public sealed partial class Plugin
             if(e.Mesh!=null)rows.Add(pen.Inspect(e,playback).Describe());
             if(e.Mesh?.Work.ContinuousMotion==true)rows.Add(MotionStatus(e));
             if(e.Missing!=null)rows.Add("首个缺失项 "+e.Missing);
-            if(e.Self){
+            if(e.Self&&mode==PlaybackScene.World){
                 rows.Add(e.EntryStatus);
                 rows.Add(LoadCounts(e));
                 var missing=h.Textures.Where(t=>(!h.NativeInputs||pen.IsArmed(e))&&!pen.Events.Has(t.Path)).Select(t=>t.Role).Take(10).ToArray();
@@ -158,6 +170,7 @@ public sealed partial class Plugin
             $"{pairs.Service??"Sync"} · managed {pairs.Handled} · nearby {r.Seen} · temporary collections {r.Eligible} · entries {r.Roots} · decoded {pen.Remote}",
             $"Running {playback.Running.Count} · VFX {playback.ActiveLayers} · skipped {playback.Skipped} · suppressed {playback.Suppressed}"
         };
+        SceneRows(rows);
         foreach(var e in pen.Entries){
             string route=e.Conflict?"conflict":e.Slot==Slot.Standing?"idle":e.ActorRoute?"actor":e.EquipmentRoute?"equipment":"pending";
             rows.Add($"{(e.Self?"Self":"Peer")} {Slots[(int)e.Slot]} {e.Gear} · {route} · model ready {e.Matched} · {e.Header?.Id??"-"} {e.Header?.Fingerprint[..12]??"-"}");
@@ -170,7 +183,7 @@ public sealed partial class Plugin
                     rows.Add($"Pose frame {v.PoseFrame:0.#} · waiting for loop {v.Waiting} · VFX starts {v.Starts}");
             }
             if(e.Missing!=null)rows.Add("Missing "+e.Missing);
-            if(e.Self&&pen.Events.Connected)
+            if(e.Self&&mode==PlaybackScene.World&&pen.Events.Connected)
                 rows.Add($"Local loads · entry {pen.Events.Has(h.GamePath)} · model textures {h.Textures.Count(t=>pen.Events.Has(t.Path))}/{h.Textures.Length} · marker {e.Marker}");
         }
         void AddGear(string label,Gear[] gear,HandReadings hands){

@@ -127,7 +127,8 @@ internal sealed class Vfx(IDalamudPluginInterface pi,IDataManager data,IObjectTa
     }
     internal IAvfxPlayer PenEditor()=>connect==null?Connect():connect();
     internal bool PenEditorAlive()=>connect!=null||pi.InstalledPlugins.Any(p=>p.IsLoaded&&p.InternalName=="VFXEditor"&&p.Version==EditorAdapter.Expected);
-    internal bool ActorPresent(ActorId id)=>table.GetObjectAddress(id.Index)==id.Address;
+    internal bool ActorPresent(ActorId id)=>table.GetObjectAddress(id.Index)==id.Address&&
+        (!id.IsPose||table.GetObjectAddress(id.PoseSource.Index)==id.PoseSource.Address);
     internal bool Original(string path)=>data.FileExists(path);
     private void Stage(Project p){
         p.ConfirmResources();

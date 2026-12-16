@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -41,7 +42,7 @@ internal unsafe static partial class Scene
         return status;
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Status ReadCore(IPlayerCharacter player,uint territory,Span<Gear> gear,out ActorId id,out Matrix4x4 anchor)
+    private static Status ReadCore(IGameObject player,uint territory,Span<Gear> gear,out ActorId id,out Matrix4x4 anchor)
     {
         id=default;anchor=default;
         if(!player.IsValid()||player.Address==0 || gear.Length<SlotRules.Wearables)return Status.Inactive;

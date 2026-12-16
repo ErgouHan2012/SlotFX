@@ -114,12 +114,23 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
     private readonly Func<IAvfxPlayer>? openBuiltin;
     private bool builtin;
     private bool enabled;
+    private PlaybackScene scene;
+    private bool InPreview=>scene!=PlaybackScene.World;
+    private bool Accepts(ActorId actor,bool self){
+        if(scene==PlaybackScene.World)return !actor.IsPose;
+        if(!actor.IsPose)return scene==PlaybackScene.Cutscene&&actor.Index<200&&(actor.Index==0)==self;
+        if(actor.Index is <GPoseActors.LocalSlot or >=GPoseActors.End||
+           actor.PoseSource.Index>=200||(actor.PoseSource.Index==0)!=self)return false;
+        return scene==PlaybackScene.Cutscene||(actor.Index==GPoseActors.LocalSlot)==self;
+    }
     private int epoch,remaining,active;
     private long bytes;
     private double now,nextEnabled,nextPlayerCheck;
     internal string Status{get;private set;}="等待启用";
     internal string Lights{get;private set;}="未启用额外光效";
     internal bool RequireUpload;
+    internal bool LocalPoseResolved{get;private set;}
+    internal int RemotePoseResolved{get;private set;}
     internal bool Connected=>enabled;
     internal bool PlayerOnline=>avfx is {Online:true};
     internal PenEvents Events {get;}
@@ -158,10 +169,11 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
         }
         return false;
     }
-    internal void Begin(double time,ActorId local){
+    internal void Begin(double time,ActorId local,PlaybackScene mode=PlaybackScene.World){
+        scene=mode;LocalPoseResolved=false;RemotePoseResolved=0;
         LastStand=default;
         now=time;epoch++;remaining=36;
-        Events.Target(local.Address);
+        Events.Target(InPreview?0:local.Address);
         UpdateSender(local);
         if(builtin!=settings.PenBuiltin){
             Disconnect();builtin=settings.PenBuiltin;
@@ -198,18 +210,28 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
         }
     }
     internal void Observe(Playback playback,ActorId actor,ReadOnlySpan<Gear> equipment,Matrix4x4 root,bool self,StandFrame stand=default,HandReadings hands=default){
-        if(!enabled||equipment.Length<SlotRules.Wearables||(self?!settings.PenSelf:!settings.PenRemote||!pairing.HandledActor(actor.Address)))return;
+        if(!enabled||equipment.Length<SlotRules.Wearables||!Accepts(actor,self)||
+           (self?!settings.PenSelf:!settings.PenRemote||!pairing.HandledActor(actor.SourceAddress)))return;
         Guid? collection=null;
         bool valid=true;
+        if(InPreview){
+            if(!legacy.ActorPresent(actor))return;
+            try{
+                if(!resolver.Collection(actor,self,now,out var actual))return;
+                collection=actual;
+                if(self)LocalPoseResolved=true;else RemotePoseResolved++;
+            }catch(Exception){return;}
+        }
         int count=Math.Min(equipment.Length,SlotRules.Count);
-        bool hasStand=settings.PenStanding&&Scene.Compatibility.CanReadStand&&stand.Valid;
+        bool hasStand=!InPreview&&settings.PenStanding&&Scene.Compatibility.CanReadStand&&stand.Valid;
         for(int i=0;i<count+(hasStand?1:0);i++){
             bool standing=i==count;
             var gear=standing?new Gear(stand.Number,0):equipment[i];
             var slot=standing?Slot.Standing:(Slot)i;
             if(!slot.Valid(gear.Id,gear.Body))continue;
             var key=(actor,slot);
-            if(entries.TryGetValue(key,out var entry)&&(entry.Self!=self||entry.Gear!=gear)){
+            if(entries.TryGetValue(key,out var entry)&&(entry.Self!=self||entry.Gear!=gear||
+                InPreview&&entry.Collection!=collection&&!entry.Retry)){
                 Remove(key);entry=null;
             }
             if(entry==null){
@@ -272,7 +294,7 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
                     if(entry.Holding)continue;
                     lights=lights&&!entry.SoloFallback&&wanted!=0;
                 }
-                bool shared=p.ContinuousMotion?lights&&settings.PenMotionClock:!standing&&settings.PenClock;
+                bool shared=!InPreview&&(p.ContinuousMotion?lights&&settings.PenMotionClock:!standing&&settings.PenClock);
                 var choice=options==null
                     ?new Choice(p,p.Spec.Equipment,true,true,lights,shared,~entry.Ready,1,Vector3.Zero)
                     :options.Select(p,shared,lights,entry.Ready);
@@ -445,7 +467,8 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
         if(!project.FromPen)return legacy.Start(project,layer,owner,position);
         var bridge=avfx;
         if(bridge==null||!bridge.Online||!legacy.ActorPresent(owner)||!entries.TryGetValue((owner,project.Spec.Equipment.Slot),out var e)||
-           e.Tick!=epoch||!e.Matched||e.Mesh?.Work!=project||builtin&&e.Header?.NativeInputs!=true||!e.Self&&!pairing.HandledActor(owner.Address))
+           e.Tick!=epoch||!e.Matched||e.Mesh?.Work!=project||builtin&&e.Header?.NativeInputs!=true||
+           !Accepts(owner,e.Self)||!e.Self&&!pairing.HandledActor(owner.SourceAddress))
             throw new InvalidOperationException("等待有效的 Penumbra 光效宿主");
         int n=Array.IndexOf(project.Layers,layer);
         if(n<0||(e.Ready&(1u<<n))==0||e.Lights[n].Source is not PenFile file||
@@ -476,7 +499,8 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
         old.Retire();
     }
     internal void Reset(){
-        LastStand=default;nextManual=nextAutomatic=0;hadSync=autoSender=false;
+        LastStand=default;nextManual=nextAutomatic=0;scene=PlaybackScene.World;hadSync=autoSender=LocalPoseResolved=false;RemotePoseResolved=0;
+        Events.Target(0);
         foreach(var e in entries.Values)e.Retire();
         entries.Clear();gone.Clear();bytes=0;active=0;
         nextEnabled=nextPlayerCheck=0;enabled=false;
