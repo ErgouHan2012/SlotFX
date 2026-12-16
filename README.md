@@ -4,7 +4,7 @@
 
 [安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.10.0.zip)**
 
-ErgouHan · SlotFX 0.3.9.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
+ErgouHan · SlotFX 0.3.9.3 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
@@ -24,6 +24,8 @@ ErgouHan · SlotFX 0.3.9.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
 3. 在 Penumbra 导入支持 SlotFX 的 PMP，在自己的收藏集启用并重绘。穿上作者指定的装备，或切到对应站姿。
 
 **想让配对玩家看见？** 双方开启 Penumbra、SlotFX 和「同步 VFX」，并允许 Mare 或 PlayerSync 同步文件。只有穿戴方需要安装作品。
+
+**合影和剧情**　等装备特效出现后再进 GPose。剧情中默认隐藏特效，想显示就打开 `/slotfx`，取消勾选「过场动画中隐藏特效」。这个开关不影响合影。
 
 ### 作者指南
 
@@ -80,6 +82,8 @@ SlotFX plays animated models and effects when you equip an item or enter an idle
 
 To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allow file sync in Mare or PlayerSync. Only the wearer needs the mod.
 
+**Group Pose and cutscenes**　Wait for equipment effects to appear before entering GPose. To show effects in story scenes, open `/slotfx` and uncheck **Hide effects in cutscenes**. This setting leaves GPose unchanged.
+
 ### Creator guide
 
 **[Download Studio 0.3.10.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.10.0.zip)** · [Install .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
@@ -116,14 +120,14 @@ Drop the original PMP into Studio and open **游戏目录与转换工具**. Sele
 
 </details>
 
-[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.9.0.zip)
+[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.9.3.zip)
 
 <details>
 <summary>SHA-256</summary>
 
 | File | SHA-256 |
 | --- | --- |
-| `SlotFX-0.3.9.0.zip` | `54d95240bf5842ba3bf96a9dba7846b2a1294e4c0d5b543b681ceeb32502644e` |
+| `SlotFX-0.3.9.3.zip` | `5a34a85237161706899ee9dc7752a469482ded87cdb9fc9f35e907b0853a72c4` |
 | `SlotFX-Studio-0.3.10.0.zip` | `ff43db4403e583ffd1105adb384ea4b156a2af7a854cad6b94834a7aeaad04dd` |
 
 </details>
