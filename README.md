@@ -4,7 +4,7 @@
 
 [安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)**
 
-ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
+ErgouHan · SlotFX 0.3.11.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
@@ -22,6 +22,8 @@ ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 2. 在插件安装器搜索并安装 **SlotFX**。输入 `/slotfx`，勾选「启用 SlotFX」。
 3. 在 Penumbra 导入支持 SlotFX 的 PMP，在自己的收藏集启用并重绘。穿上作者指定的装备，或切到对应站姿。
+
+**眼镜特效**　在「面部配饰」里戴上指定款式和配色。同名头部装备不会触发。要让配对玩家也看见，双方都要更新到 SlotFX 0.3.11.0 或更高版本。
 
 **想让配对玩家看见？** 双方开启 Penumbra、SlotFX 和「同步 VFX」，并允许 Mare 或 PlayerSync 同步文件。只有穿戴方需要安装作品。
 
@@ -45,7 +47,7 @@ ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 **怎么选装备？** 桌面工具和网页编辑器都内置了国服装备表。输入中文名或物品 ID，点「搜索」选装备。也可以照着 `/slotfx` → 更多 → 当前外观手填编号。
 
-**面部配饰**　选「面部配饰」浏览款式，或搜 `44259` 选椭圆眼镜。可用全部配色触发，也可以只选金框。游戏里需要支持面部配饰的 SlotFX。
+**面部配饰**　选「面部配饰」，搜 `44259` 选椭圆眼镜。选「全部配色」时，换框色也能继续播放。选「金框椭圆眼镜」时，换成银框就会收起。
 
 #### 已经有 PMP
 
@@ -82,6 +84,8 @@ SlotFX plays animated models and effects when you equip an item or enter an idle
 2. Install **SlotFX** in the plugin installer. Run `/slotfx` and turn on **Enable SlotFX**.
 3. Import a compatible PMP into Penumbra, enable it in your collection and redraw. Equip the specified appearance or switch to the matching idle pose.
 
+**Glasses effects**　Equip the specified style and color in **Facewear**. Head gear with the same name won't trigger the effect. Both players need SlotFX 0.3.11.0 or later to share facewear effects.
+
 To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allow file sync in Mare or PlayerSync. Only the wearer needs the mod.
 
 **Group Pose and cutscenes**　Wait for equipment effects to appear before entering GPose. To show effects in story scenes, open `/slotfx` and uncheck **Hide effects in cutscenes**. This setting leaves GPose unchanged.
@@ -104,7 +108,7 @@ To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allo
 
 Both editors include the Chinese gear list. Search offline by Chinese name or item ID with **搜索**. You can also copy the numbers from `/slotfx` → **More → Current appearance**.
 
-For **facewear**, select **面部配饰** to browse styles or search for `44259`. Pick **全部配色** for all colors or **金框椭圆眼镜** for the gold frame only. Playback requires a version of SlotFX that supports facewear.
+For **facewear**, select **面部配饰** and search for `44259` (Oval Spectacles). Choose **全部配色** to keep the effect playing across colors. Choose **金框椭圆眼镜** to show it only on gold frames.
 
 #### Start from an existing PMP
 
@@ -124,14 +128,14 @@ Drop the original PMP into Studio and open **高级选项**. Select Python 3.11+
 
 </details>
 
-[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.9.4.zip)
+[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.0.zip)
 
 <details>
 <summary>SHA-256</summary>
 
 | File | SHA-256 |
 | --- | --- |
-| `SlotFX-0.3.9.4.zip` | `c83162e69e29251b72c33c428e9e245769b4c9926c770a984a17c34dcd011bda` |
+| `SlotFX-0.3.11.0.zip` | `c18f09a245db244131ca46d5016a3c2198bbc067fc55c29ba4b98f1fd28371d1` |
 | `SlotFX-Studio-0.3.11.0.zip` | `cd25d50aa52c008445e663a975d993841051ba94a966cba8d371a7246cbe24be` |
 
 </details>
