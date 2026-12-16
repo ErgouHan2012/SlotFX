@@ -4,7 +4,7 @@
 
 [安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.10.0.zip)**
 
-ErgouHan · SlotFX 0.3.9.3 · 国服卫月 / Dalamud CN API 15 · Windows x64
+ErgouHan · SlotFX 0.3.9.4 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
@@ -120,14 +120,14 @@ Drop the original PMP into Studio and open **游戏目录与转换工具**. Sele
 
 </details>
 
-[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.9.3.zip)
+[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.9.4.zip)
 
 <details>
 <summary>SHA-256</summary>
 
 | File | SHA-256 |
 | --- | --- |
-| `SlotFX-0.3.9.3.zip` | `5a34a85237161706899ee9dc7752a469482ded87cdb9fc9f35e907b0853a72c4` |
+| `SlotFX-0.3.9.4.zip` | `c83162e69e29251b72c33c428e9e245769b4c9926c770a984a17c34dcd011bda` |
 | `SlotFX-Studio-0.3.10.0.zip` | `ff43db4403e583ffd1105adb384ea4b156a2af7a854cad6b94834a7aeaad04dd` |
 
 </details>
