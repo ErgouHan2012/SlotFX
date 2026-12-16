@@ -98,7 +98,7 @@ public sealed class WorkSettings
     public uint Mute;
     public float Size=1, X,Y,Z;
     internal void Normalize(){
-        if(OverrideSlot is <0 or >=SlotRules.Count || !((Slot)OverrideSlot).Valid(Model,Body))OverrideSlot=-1;
+        if(!((Slot)OverrideSlot).IsGear()||!((Slot)OverrideSlot).Valid(Model,Body))OverrideSlot=-1;
         Size=Cap(Size,.05f,5f,1f);
         X=Cap(X,-5,5,0);Y=Cap(Y,-5,5,0);Z=Cap(Z,-5,5,0);
         static float Cap(float v,float min,float max,float fallback)=>float.IsFinite(v)?Math.Clamp(v,min,max):fallback;
@@ -117,7 +117,7 @@ public sealed class WorkSettings
             Shared,Mute,remote?1:Size,remote?Vector3.Zero:new Vector3(X,Y,Z),remote?null:PlaybackClip(p));
     }
     internal void Bind(Slot slot,Gear gear){
-        if(gear.Id==0)return;
+        if(!slot.IsGear()||!slot.Valid(gear.Id,gear.Body))return;
         OverrideSlot=(int)slot;Model=gear.Id;Variant=gear.Variant;Body=gear.Body;
     }
     internal void ResetTransform(){Size=1;X=Y=Z=0;}

@@ -13,7 +13,7 @@ internal static partial class PenFormat
     internal static int RootNumber(Slot slot)=>slot switch{
         Slot.Wrists=>240,Slot.RightRing=>239,Slot.LeftRing=>241,_=>232+(int)slot
     };
-    internal static string RootPath(Slot slot,ushort id)=>slot.ActorOnly()?throw new ArgumentException("主副手仅使用角色入口"):(int)slot>=5
+    internal static string RootPath(Slot slot,ushort id)=>slot.ActorOnly()?throw new ArgumentException("此槽位仅使用角色入口"):(int)slot>=5
         ?$"chara/accessory/a{id:D4}/vfx/eff/va{RootNumber(slot):D4}.avfx"
         :$"chara/equipment/e{id:D4}/vfx/eff/ve{RootNumber(slot):D4}.avfx";
     internal static string LayerPath(string key,int n)=>$"vfx/common/eff/slotfx2{key}l{n:D2}.avfx";

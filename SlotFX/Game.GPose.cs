@@ -202,7 +202,7 @@ internal unsafe static partial class Scene
         if(status!=Status.Ready)return status;
         id=id with {PoseSource=new(source.GameObjectId,source.ObjectIndex,source.Address,
             (nint)((GameObject*)source.Address)->DrawObject,story)};
-        if(gear.Length>=SlotRules.Count&&Compatibility.CanReadHands&&copy is ICharacter)
+        if(gear.Length>(int)Slot.OffHand&&Compatibility.CanReadHands&&copy is ICharacter)
             hands=ReadHands(id.Address,gear);
         return Status.Ready;
     }

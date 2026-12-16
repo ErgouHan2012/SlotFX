@@ -23,21 +23,24 @@ namespace SlotFX.Game;
 // are neither a safety guarantee nor part of the Penumbra/Mare data contract.
 // Keep distinct JIT boundaries so losing an optional member cannot disable the reader.
 internal sealed unsafe record ClientCompatibility(string Version,string? SceneError,string? HandError,
-    string? CameraError,string? DepthError,string? AvfxError,string? StandError=null,string? HandAppearanceError=null)
+    string? CameraError,string? DepthError,string? AvfxError,string? StandError=null,string? HandAppearanceError=null,
+    string? FacewearError=null)
 {
     internal bool CanRead=>SceneError==null;
     internal bool CanReadStand=>CanRead&&StandError==null;
+    internal bool CanReadFacewear=>CanRead&&FacewearError==null;
     internal bool CanReadHands=>CanRead&&HandError==null;
     internal bool CanReadHandAppearance=>CanReadHands&&HandAppearanceError==null;
     internal bool CanReadCamera=>CanRead&&CameraError==null;
     internal bool CanReadDepth=>CanReadCamera&&DepthError==null;
     internal bool CanPlayNative=>CanRead&&AvfxError==null;
-    internal bool Complete=>CanReadHandAppearance&&CanReadStand&&CanReadDepth&&CanPlayNative;
+    internal bool Complete=>CanReadHandAppearance&&CanReadStand&&CanReadFacewear&&CanReadDepth&&CanPlayNative;
     internal string Summary=>!CanRead?$"结构库 {Version} · 本机角色读取已暂停 · {SceneError}":
         $"结构库 {Version} · 本机装备和根骨布局通过"+
         (HandError==null?" · 主副手通过":" · 主副手已关闭 "+HandError)+
         (!CanReadHands?"":HandAppearanceError==null?" · 手持外观通过":" · 仅按主副手装备记录匹配 "+HandAppearanceError)+
         (StandError==null?" · 站姿通过":" · 站姿已关闭 "+StandError)+
+        (FacewearError==null?" · 面部配饰通过":" · 面部配饰已关闭 "+FacewearError)+
         (CameraError==null?"":" · 模型绘制已暂停 "+CameraError)+
         (DepthError==null||CameraError!=null?"":" · 深度已关闭 "+DepthError)+
         (AvfxError==null?"":" · 内置光效已关闭 "+AvfxError);
@@ -47,7 +50,8 @@ internal sealed unsafe record ClientCompatibility(string Version,string? SceneEr
         try{version=HostLabel();}catch(Exception){ /* An optional version resource may be absent. */ }
         if(!OperatingSystem.IsWindows()||RuntimeInformation.ProcessArchitecture!=Architecture.X64)
             return new(version,"需要 Windows x64",null,null,null,null);
-        return new(version,Check(SceneLayout),Check(HandLayout),Check(CameraLayout),Check(DepthLayout),Check(EffectLayout),Check(StandLayout),Check(HandAppearanceLayout));
+        return new(version,Check(SceneLayout),Check(HandLayout),Check(CameraLayout),Check(DepthLayout),
+            Check(EffectLayout),Check(StandLayout),Check(HandAppearanceLayout),Check(FacewearLayout));
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static string HostLabel(){
@@ -143,6 +147,11 @@ internal sealed unsafe record ClientCompatibility(string Version,string? SceneEr
     private static void QuaternionLayout<T>() where T:unmanaged{
         Vector3Layout<T>();
         Layout<T>(16,("W",12,typeof(float)));
+    }
+    private static void FacewearLayout(){
+        // SceneLayout already checks the EquipmentModelId fields used here.
+        Inline<Human,EquipmentModelId>("_glassesModels",2704,2);
+        Method<Human>("get_GlassesModels",typeof(Span<EquipmentModelId>));
     }
     private static void HandLayout(){
         Layout<Character>(9072,("GameObject",0,typeof(GameObject)),("DrawData",1784,typeof(DrawDataContainer)));

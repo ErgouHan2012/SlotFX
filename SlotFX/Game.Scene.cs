@@ -37,9 +37,18 @@ internal unsafe static partial class Scene
         id=default;anchor=default;
         if(!CanReadScene)return Status.IncompatibleLayout;
         var status=ReadCore(player,territory,gear,out id,out anchor);
-        if(status==Status.Ready&&gear.Length>=SlotRules.Count&&Compatibility.CanReadHands)
+        if(status==Status.Ready&&gear.Length>(int)Slot.OffHand&&Compatibility.CanReadHands)
             hands=ReadHands(id.Address,gear);
         return status;
+    }
+    // CN facewear styles use GlassesSlot 0. This is the model and color rendered
+    // on this Human, including overrides and pose copies. GlassesIds are sheet rows.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Gear ReadFacewear(Human* human){
+        var glasses=human->GlassesModels;
+        if(glasses.IsEmpty)return default;
+        var model=glasses[0];
+        return Slot.Facewear.Valid(model.Id,0)?new Gear(model.Id,model.Variant):default;
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Status ReadCore(IGameObject player,uint territory,Span<Gear> gear,out ActorId id,out Matrix4x4 anchor)
@@ -55,6 +64,8 @@ internal unsafe static partial class Scene
         var equipment=human->EquipmentModels;
         if(equipment.Length<SlotRules.Wearables)return Status.Loading;
         for(int i=0;i<SlotRules.Wearables;i++)gear[i]=new Gear(equipment[i].Id,equipment[i].Variant);
+        if(gear.Length>(int)Slot.Facewear&&Compatibility.CanReadFacewear)
+            gear[(int)Slot.Facewear]=ReadFacewear(human);
         var sk=human->Skeleton;
         if(sk==null||sk->PartialSkeletonCount==0||sk->PartialSkeletons==null)return Status.Loading;
         var pose=sk->PartialSkeletons[0].GetHavokPose(0);

@@ -8,8 +8,8 @@ namespace SlotFX;
 
 public sealed partial class Plugin
 {
-    private static readonly string[] SlotsZh=["头部","身体","手部","腿部","脚部","耳饰","项链","手镯","右戒","左戒","主手","副手","站姿"];
-    private static readonly string[] SlotsEn=["Head","Body","Hands","Legs","Feet","Ears","Neck","Wrists","Right ring","Left ring","Main hand","Off hand","Idle pose"];
+    private static readonly string[] SlotsZh=["头部","身体","手部","腿部","脚部","耳饰","项链","手镯","右戒","左戒","主手","副手","站姿","面部配饰"];
+    private static readonly string[] SlotsEn=["Head","Body","Hands","Legs","Feet","Ears","Neck","Wrists","Right ring","Left ring","Main hand","Off hand","Idle pose","Facewear"];
     private string[] Slots=>english?SlotsEn:SlotsZh;
     private readonly CommandInfo commandInfo;
     private bool english,advanced;
@@ -146,7 +146,7 @@ public sealed partial class Plugin
     }
     private void Look(){
         if(localState!=Scene.Status.Ready){Line(T("等待角色","Waiting for character"));return;}
-        for(int i=0;i<selfGear.Length;i++)if(selfGear[i].Id!=0)Line($"{Slots[i]}    {selfGear[i]}");
+        for(int i=0;i<selfGear.Length;i++)if(((Slot)i).IsGear()&&selfGear[i].Id!=0)Line($"{Slots[i]}    {selfGear[i]}");
         if(pen.LastStand.Valid)Line($"{Slots[(int)Slot.Standing]}    {pen.LastStand.Number:D2}");
     }
     private string BindingLabel(Binding b)=>$"{Slots[(int)b.Slot]}  {b.Model}{(b.Body==0?"":$"/{b.Body}")}/{b.Variant?.ToString()??"*"}";
@@ -159,7 +159,7 @@ public sealed partial class Plugin
             try{
                 for(int i=0;i<list.Length;i++){
                     var v=list[i].Spec;
-                    if(ImGui.Selectable($"{v.Name}   ·   {v.Id}",i==selected)){selected=i;slot=Math.Clamp((int)v.Equipment.Slot,0,selfGear.Length-1);}
+                    if(ImGui.Selectable($"{v.Name}   ·   {v.Id}",i==selected)){selected=i;slot=v.Equipment.Slot.IsGear()?(int)v.Equipment.Slot:(int)Slot.Ears;}
                 }
             }finally{ImGui.EndCombo();}
         }
@@ -228,7 +228,7 @@ public sealed partial class Plugin
         if(localState==Scene.Status.Ready){
             if(ImGui.BeginCombo(T("槽位","Slot"),Slots[slot]+"    "+selfGear[slot])){
                 try{for(int i=0;i<SlotRules.Count;i++)
-                    if(ImGui.Selectable(Slots[i]+"    "+selfGear[i],i==slot))slot=i;
+                    if(((Slot)i).IsGear()&&ImGui.Selectable(Slots[i]+"    "+selfGear[i],i==slot))slot=i;
                 }finally{ImGui.EndCombo();}
             }
             var g=selfGear[slot];

@@ -26,7 +26,7 @@ internal sealed class ActorEffects:IAvfxPlayer
     private volatile bool closed;
     private bool opening,unexpectedType;
     private static readonly Regex Allowed=new(
-        @"\Avfx/common/eff/slotfx(?:2[a-f0-9]{20}l(?:0[0-9]|1[01])|3s12m000[1-6]|3s0[0-9]m(?!0000)[0-9]{4}|3s1[01]m(?!0000)[0-9]{4}b(?!0000)[0-9]{4})\.avfx\z",
+        @"\Avfx/common/eff/slotfx(?:2[a-f0-9]{20}l(?:0[0-9]|1[01])|3s12m000[1-6]|3s(?:0[0-9]|13)m(?!0000)[0-9]{4}|3s1[01]m(?!0000)[0-9]{4}b(?!0000)[0-9]{4})\.avfx\z",
         RegexOptions.CultureInvariant);
     internal ActorEffects(IActorApi api){
         this.api=api;

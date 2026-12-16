@@ -5,7 +5,8 @@ namespace SlotFX;
 
 public sealed partial class Plugin
 {
-    private string GearRow(Gear[] gear)=>string.Join("  ",gear.Select((g,i)=>Slots[i]+" "+g));
+    private string GearRow(Gear[] gear)=>string.Join("  ",Enumerable.Range(0,gear.Length)
+        .Where(i=>((Slot)i).IsGear()).Select(i=>Slots[i]+" "+gear[i]));
     private IEnumerable<string> PeerRows(){
         int n=0;
         foreach(var peer in pen.RemoteGear()){
@@ -165,7 +166,7 @@ public sealed partial class Plugin
         var r=pen.Reception();
         var rows=new List<string>{
             $"SlotFX {typeof(Plugin).Assembly.GetName().Version} · enabled {config.Enabled} · {BriefStatus()} · scene {localState}",
-            $"Dalamud {typeof(Dalamud.Plugin.IDalamudPlugin).Assembly.GetName().Version} · ClientStructs {Scene.Current} · scene {Scene.CanReadScene} · hands {Scene.Compatibility.CanReadHands} · idle {Scene.Compatibility.CanReadStand}",
+            $"Dalamud {typeof(Dalamud.Plugin.IDalamudPlugin).Assembly.GetName().Version} · ClientStructs {Scene.Current} · scene {Scene.CanReadScene} · hands {Scene.Compatibility.CanReadHands} · idle {Scene.Compatibility.CanReadStand} · facewear {Scene.Compatibility.CanReadFacewear}",
             $"Penumbra {pen.Connected} · {(config.PenBuiltin?"Built-in VFX":"VFXEditor")} online {pen.PlayerOnline} · events {pen.Events.Connected} · depth {depthAvailable}",
             $"Self models/VFX {config.PenSelf}/{config.PenLights} · auto-sync {config.PenAutoSync} · sync marker {pen.HasEntryVfx} · paired models/VFX {config.PenRemote}/{config.PenRemoteLights}",
             $"Shared loops {config.PenClock} · sync persistent {config.PenMotionClock} · legacy delay {config.PenMotionDelay:0.##} frames · idle props {config.PenStanding} · idle {pen.LastStand.Number} · slots {pen.LastStand.Primary}/{pen.LastStand.Overlay}",

@@ -25,7 +25,17 @@ internal sealed partial class PenEntry(ActorId actor,Slot slot,Gear gear,bool se
 {
     internal readonly ActorId Actor=actor;
     internal readonly Slot Slot=slot;
-    internal readonly Gear Gear=gear;
+    internal Gear Gear {get;private set;}=gear;
+    // Recheck the collection on a color change, even though the actor path is
+    // unchanged. Only an already verified all-colors binding can keep its loop.
+    internal bool MatchesAppearance(Gear current){
+        if(Gear==current)return true;
+        if(Slot!=Slot.Facewear||Header?.Binding is not {Variant:null} binding||!binding.Matches(current))
+            return false;
+        Gear=current;
+        Next=0;
+        return true;
+    }
     internal readonly bool Self=self;
     internal HandReadings Hands;
     internal readonly string GamePath=slot.ActorOnly()?"":PenFormat.RootPath(slot,gear.Id);
@@ -226,12 +236,13 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
         bool hasStand=!InPreview&&settings.PenStanding&&Scene.Compatibility.CanReadStand&&stand.Valid;
         for(int i=0;i<count+(hasStand?1:0);i++){
             bool standing=i==count;
+            if(!standing&&!((Slot)i).IsGear())continue;
             var gear=standing?new Gear(stand.Number,0):equipment[i];
             var slot=standing?Slot.Standing:(Slot)i;
             if(!slot.Valid(gear.Id,gear.Body))continue;
             var key=(actor,slot);
-            if(entries.TryGetValue(key,out var entry)&&(entry.Self!=self||entry.Gear!=gear||
-                InPreview&&entry.Collection!=collection&&!entry.Retry)){
+            if(entries.TryGetValue(key,out var entry)&&(entry.Self!=self||
+                InPreview&&entry.Collection!=collection&&!entry.Retry||!entry.MatchesAppearance(gear))){
                 Remove(key);entry=null;
             }
             if(entry==null){
@@ -321,8 +332,8 @@ internal sealed partial class PenSession:ILayerPlayer,IDisposable
     };
     private void Start(PenEntry e,PenFile file){
         e.Root=file;e.Status="读取装备 AVFX";active++;
-        var slot=e.Slot;var id=e.Gear.Id;
-        e.Opening=read.Begin(()=>PenHeader.Read(file.Read(),slot,id,e.Gear.Body),e.Cancel.Token);
+        var slot=e.Slot;var gear=e.Gear;
+        e.Opening=read.Begin(()=>PenHeader.Read(file.Read(),slot,gear.Id,gear.Body),e.Cancel.Token);
     }
     private bool UpdateAssets(PenEntry e){
         if(e.Opening!=null){

@@ -2,12 +2,15 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 namespace SlotFX.Core;
 
-internal enum Slot { Head, Body, Hands, Legs, Feet, Ears, Neck, Wrists, RightRing, LeftRing, MainHand, OffHand, Standing }
+// Slot numbers are part of the PMP path and both atlas headers.
+internal enum Slot { Head, Body, Hands, Legs, Feet, Ears, Neck, Wrists, RightRing, LeftRing, MainHand, OffHand, Standing=12, Facewear=13 }
 internal static class SlotRules
 {
-    internal const int Wearables=10, Count=12;
+    // Storage is indexed by the wire slot. The standing slot is populated only from a timeline.
+    internal const int Wearables=10, Count=(int)Slot.Facewear+1;
+    internal static bool IsGear(this Slot slot)=>(uint)slot<Count&&slot!=Slot.Standing;
     internal static bool IsWeapon(this Slot slot)=>slot is Slot.MainHand or Slot.OffHand;
-    internal static bool ActorOnly(this Slot slot)=>slot.IsWeapon()||slot==Slot.Standing;
+    internal static bool ActorOnly(this Slot slot)=>slot.IsWeapon()||slot is Slot.Standing or Slot.Facewear;
     internal static bool Valid(this Slot slot,ushort model,ushort body)=>
         slot==Slot.Standing?model is >=1 and <=6&&body==0:
         Enum.IsDefined(slot)&&model is >0 and <=9999&&(slot.IsWeapon()?body is >0 and <=9999:body==0);
@@ -227,7 +230,7 @@ internal sealed class Project
             "直接挂点仅支持同一个道具文件与常驻层");
         PreRoll=Math.Max(0,-b.Layers.Select(l=>l.StartFrame).DefaultIfEmpty(0).Min());
         if(b.MareSignal is Signal proof){
-            Check(!b.Equipment.Slot.IsWeapon(),"主副手需要独立的 SlotFX PMP，请清除旧装备同步光效字段");
+            Check(!b.Equipment.Slot.ActorOnly(),"此槽位使用独立的 SlotFX 入口，请清除旧装备同步光效字段");
             Check(Regex.IsMatch(proof.GamePath,@"^chara/(accessory/a|equipment/e)[0-9]{4}/vfx/eff/v[ae][0-9]{4}\.avfx$") &&
                Regex.IsMatch(proof.Sha256,@"\A[a-fA-F0-9]{64}\z"),"同步凭证需要一份真实的装备光效及其 SHA-256");
             var expected=(int)b.Equipment.Slot>=5?$"chara/accessory/a{b.Equipment.Model:D4}/vfx/eff/va":$"chara/equipment/e{b.Equipment.Model:D4}/vfx/eff/ve";
