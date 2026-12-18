@@ -89,7 +89,7 @@ public sealed partial class Plugin
         Divider();
         Flag(T("显示自己的特效###self","Show my effects###self"),ref config.PenSelf);
         bool sync=config.SyncVfx;
-        if(ImGui.Checkbox(T("同步 VFX (Mare / PS)###sync","Sync VFX (Mare / PS)###sync"),ref sync)){
+        if(ImGui.Checkbox(T("同步 VFX (Lightless / Mare / PS)###sync","Sync VFX (Lightless / Mare / PS)###sync"),ref sync)){
             config.SyncVfx=sync;Changed();
         }
         if(ImGui.Checkbox(T("内置 VFX 播放###builtin","Use built-in VFX player###builtin"),ref config.PenBuiltin)){

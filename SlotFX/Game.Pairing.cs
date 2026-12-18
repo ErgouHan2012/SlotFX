@@ -74,17 +74,32 @@ internal sealed class Pairing(IDalamudPluginInterface pi,Vfx vfx,Func<IEnumerabl
         try{
             if(!pi.GetIpcSubscriber<bool>("Penumbra.GetEnabledState").InvokeFunc()){Status="等待 Penumbra";return false;}
             var loaded=pi.InstalledPlugins.Where(t=>t.IsLoaded).Select(t=>t.InternalName).ToHashSet();
-            service=loaded.Contains("MareSempiterne")?"PlayerSync":loaded.Contains("MareSynchronos")?"MareSynchronos":null;
-            if(service==null){Status="等待 PlayerSync 或 Mare";return false;}
-            var list=pi.GetIpcSubscriber<List<nint>>(service+".GetHandledAddresses").InvokeFunc();
-            if(list!=null)foreach(var a in list)if(a!=0)active.Add(a);
+            // Each provider may handle different actors. A plugin still starting
+            // up must not prevent discovery through the other providers.
+            bool found=false;
+            void Collect(string internalName,string ipc){
+                if(!loaded.Contains(internalName))return;
+                found=true;
+                List<nint>? list;
+                try{list=pi.GetIpcSubscriber<List<nint>>(ipc+".GetHandledAddresses").InvokeFunc();}
+                catch(Exception){return;}
+                service=service==null?ipc:service+" / "+ipc;
+                if(list!=null)foreach(var a in list)if(a!=0)active.Add(a);
+            }
+            Collect("LightlessSync","LightlessSync");
+            Collect("MareSempiterne","PlayerSync");
+            Collect("MareSynchronos","MareSynchronos");
+            if(service==null){
+                Status=found?"同步接口不可用，请核对同步插件版本":"等待 Lightless、PlayerSync 或 Mare";
+                return false;
+            }
             // IPC may also list a local actor or an object which has just left. Trigger
             // discovery only for addresses still present as players at this poll.
             if(active.Count!=0)foreach(var a in playerAddresses())if(active.Contains(a))players.Add(a);
             if(seen.Count>128)seen.Clear();
             Status=service+" · 已管理 "+active.Count+" 个对象";
             return active.Count!=0;
-        }catch(Exception){Status="同步接口不可用，请核对显示端的 Mare 版本";active.Clear();players.Clear();return false;}
+        }catch(Exception){Status="同步接口不可用，请核对同步插件版本";active.Clear();players.Clear();return false;}
     }
     internal bool HandledActor(nint address)=>active.Contains(address);
     internal bool Permit(Choice c,ActorId actor,Gear gear,bool optedIn)
