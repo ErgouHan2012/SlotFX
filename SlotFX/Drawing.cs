@@ -80,7 +80,14 @@ public sealed partial class Plugin
                 Report(graphics);log.Error(e,"SlotFX rendering failed");
             }
             if(gui.GameUiHidden)return;
-            try{windows.Draw();}
+            try{
+                bool visible=settingsWindow.IsOpen;
+                using var theme=new OmniaReborn.Brand.Scope(visible);
+                // Leave the native SlotFX title and close button on the right.
+                if(visible)ImGui.PushStyleVar(ImGuiStyleVar.WindowTitleAlign,new Vector2(1,.5f));
+                try{windows.Draw();}
+                finally{if(visible)ImGui.PopStyleVar();}
+            }
             catch(Exception e){
                 settingsWindow.IsOpen=false;
                 Report("设置窗口已关闭 · "+e.GetBaseException().Message);

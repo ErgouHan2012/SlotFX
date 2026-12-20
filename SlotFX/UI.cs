@@ -78,6 +78,7 @@ public sealed partial class Plugin
         public override void Draw(){
             if(plugin.config.Language==""&&plugin.english!=plugin.config.InEnglish(plugin.pi.UiLanguage))
                 plugin.UpdateLanguage();
+            OmniaReborn.Brand.Title(string.Empty,plugin.english);
             if(plugin.advanced)plugin.MorePage(ImGui.GetFontSize());
             else plugin.PlayerPage(ImGui.GetFontSize());
         }
