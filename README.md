@@ -8,7 +8,7 @@ ErgouHan · SlotFX 0.3.11.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
-可直接读取pmp内特效文件，根据pmp内的标签检测到对应装备后播放pmp内特效，支持mare和ps等同步插件。
+可直接读取pmp内特效文件，根据pmp内的标签检测到对应装备后播放pmp内特效，支持 Lightless、Mare 和 PlayerSync。
 
 如果你听不懂，简单来说，忘了原生入口和装备槽限制吧，你现在可以在一件装备上加入任意多的avfx和含骨骼动画了。
 
@@ -25,7 +25,7 @@ ErgouHan · SlotFX 0.3.11.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 **眼镜特效**　在「面部配饰」里戴上指定款式和配色。同名头部装备不会触发。要让配对玩家也看见，双方都要更新到 SlotFX 0.3.11.0 或更高版本。
 
-**想让配对玩家看见？** 双方开启 Penumbra、SlotFX 和「同步 VFX」，并允许 Mare 或 PlayerSync 同步文件。只有穿戴方需要安装作品。
+**想让配对玩家看见？** 双方开启 Penumbra、SlotFX 和「同步 VFX」，并允许 Lightless、Mare 或 PlayerSync 同步文件。只有穿戴方需要安装作品。
 
 **合影和剧情**　等装备特效出现后再进 GPose。剧情中默认隐藏特效，想显示就打开 `/slotfx`，取消勾选「过场动画中隐藏特效」。这个开关不影响合影。
 
@@ -92,7 +92,7 @@ SlotFX plays animated models and effects when you equip an item or enter an idle
 
 **Glasses effects**　Equip the specified style and color in **Facewear**. Head gear with the same name won't trigger the effect. Both players need SlotFX 0.3.11.0 or later to share facewear effects.
 
-To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allow file sync in Mare or PlayerSync. Only the wearer needs the mod.
+To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allow file sync in Lightless, Mare or PlayerSync. Only the wearer needs the mod.
 
 **Group Pose and cutscenes**　Wait for equipment effects to appear before entering GPose. To show effects in story scenes, open `/slotfx` and uncheck **Hide effects in cutscenes**. This setting leaves GPose unchanged.
 
