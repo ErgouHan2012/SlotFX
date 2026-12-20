@@ -67,6 +67,12 @@ ErgouHan · SlotFX 0.3.11.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 </details>
 
+### 致谢
+
+感谢 [0ceal0t](https://github.com/0ceal0t) 和所有为 [VFXEditor](https://github.com/0ceal0t/Dalamud-VFXEditor) 做出贡献的开发者。
+
+早期的 SlotFX 借助 VFXEditor 创建、跟踪和回收游戏原生 AVFX。为了让没有安装 VFXEditor 的玩家也能使用这些光效，我们后来加入了内置播放器，并保留了对 VFXEditor 的支持。
+
 ---
 
 ## English
@@ -127,6 +133,12 @@ Finish with **导出 PMP** (Export PMP).
 Drop the original PMP into Studio and open **高级选项**. Select Python 3.11+ with NumPy, PowerShell 7.6+ (`pwsh.exe`) and the TexTools framework (`xivModdingFramework.dll`). Emotes and independently animated props also need the BlenderAssist folder containing `blenderassist.exe` and `tofbx.exe`. Studio reads `BCnEncoder.dll` from Dalamud CN.
 
 </details>
+
+### Acknowledgements
+
+Thank you to [0ceal0t](https://github.com/0ceal0t) and everyone who contributed to [VFXEditor](https://github.com/0ceal0t/Dalamud-VFXEditor).
+
+Early versions of SlotFX used VFXEditor to create, track, and release native AVFX instances. We later added built-in playback so players could use these effects without installing VFXEditor. SlotFX still supports VFXEditor.
 
 [反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.0.zip)
 
