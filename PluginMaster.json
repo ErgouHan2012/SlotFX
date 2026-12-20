@@ -3,8 +3,8 @@
     "Author": "ErgouHan",
     "Name": "SlotFX · 装备特效",
     "InternalName": "SlotFX",
-    "AssemblyVersion": "0.3.11.0",
-    "Description": "可直接读取pmp内特效文件，根据pmp内的标签检测到对应装备后播放pmp内特效，支持mare和ps等同步插件。\n如果你听不懂，简单来说，忘了原生入口和装备槽限制吧，你现在可以在一件装备上加入任意多的avfx和含骨骼动画了。\n目前每件作品最多 12 层额外光效。输入 /slotfx 开启。",
+    "AssemblyVersion": "0.3.11.2",
+    "Description": "可直接读取pmp内特效文件，根据pmp内的标签检测到对应装备后播放pmp内特效，支持 Lightless、Mare 和 PlayerSync。\n如果你听不懂，简单来说，忘了原生入口和装备槽限制吧，你现在可以在一件装备上加入任意多的avfx和含骨骼动画了。\n目前每件作品最多 12 层额外光效。输入 /slotfx 开启。",
     "Punchline": "一件装备就能挂上多个光效和带骨骼动画的模型。",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -21,12 +21,12 @@
       "Glamourer"
     ],
     "RepoUrl": "https://github.com/ErgouHan2012/SlotFX",
-    "Changelog": "新增面部配饰特效。可按整款或指定配色触发，换色、换款或摘下后自动更新。支持合影和配对显示。使用眼镜特效时，双方请更新至 0.3.11.0 或更高版本。",
+    "Changelog": "新增 Lightless Sync 配对支持。使用 Lightless 时，请双方将 SlotFX 更新到 0.3.11.2 或更高版本，并开启「同步 VFX」。Lightless、Mare 和 PlayerSync 可以同时使用，同一角色只计一次。某个同步插件的接口暂时不可用时，其他插件仍可正常工作。",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.0.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.0.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.2.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.2.zip",
     "IconUrl": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/icon.png",
-    "LastUpdate": 1797444800
+    "LastUpdate": 1797774556
   }
 ]

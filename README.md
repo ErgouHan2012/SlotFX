@@ -4,7 +4,7 @@
 
 [安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)**
 
-ErgouHan · SlotFX 0.3.11.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
+ErgouHan · SlotFX 0.3.11.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
@@ -25,7 +25,7 @@ ErgouHan · SlotFX 0.3.11.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 **眼镜特效**　在「面部配饰」里戴上指定款式和配色。同名头部装备不会触发。要让配对玩家也看见，双方都要更新到 SlotFX 0.3.11.0 或更高版本。
 
-**想让配对玩家看见？** 双方开启 Penumbra、SlotFX 和「同步 VFX」，并允许 Lightless、Mare 或 PlayerSync 同步文件。只有穿戴方需要安装作品。
+**想让配对玩家看见？** 双方开启 Penumbra、SlotFX 和「同步 VFX」，并允许 Lightless、Mare 或 PlayerSync 同步文件。只有穿戴方需要安装作品。使用 Lightless 时，请双方将 SlotFX 更新到 0.3.11.2 或更高版本。
 
 **合影和剧情**　等装备特效出现后再进 GPose。剧情中默认隐藏特效，想显示就打开 `/slotfx`，取消勾选「过场动画中隐藏特效」。这个开关不影响合影。
 
@@ -69,6 +69,8 @@ ErgouHan · SlotFX 0.3.11.0 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ### 致谢
 
+感谢 [wozaiha](https://github.com/wozaiha) 在 [PR #2](https://github.com/ErgouHan2012/SlotFX/pull/2) 中加入 Lightless Sync 支持，让多个同步插件可以同时工作。
+
 感谢 [0ceal0t](https://github.com/0ceal0t) 和所有为 [VFXEditor](https://github.com/0ceal0t/Dalamud-VFXEditor) 做出贡献的开发者。
 
 早期的 SlotFX 借助 VFXEditor 创建、跟踪和回收游戏原生 AVFX。为了让没有安装 VFXEditor 的玩家也能使用这些光效，我们后来加入了内置播放器，并保留了对 VFXEditor 的支持。
@@ -92,7 +94,7 @@ SlotFX plays animated models and effects when you equip an item or enter an idle
 
 **Glasses effects**　Equip the specified style and color in **Facewear**. Head gear with the same name won't trigger the effect. Both players need SlotFX 0.3.11.0 or later to share facewear effects.
 
-To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allow file sync in Lightless, Mare or PlayerSync. Only the wearer needs the mod.
+To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allow file sync in Lightless, Mare or PlayerSync. Only the wearer needs the mod. If you use Lightless, both players should update SlotFX to 0.3.11.2 or later.
 
 **Group Pose and cutscenes**　Wait for equipment effects to appear before entering GPose. To show effects in story scenes, open `/slotfx` and uncheck **Hide effects in cutscenes**. This setting leaves GPose unchanged.
 
@@ -136,18 +138,20 @@ Drop the original PMP into Studio and open **高级选项**. Select Python 3.11+
 
 ### Acknowledgements
 
+Thank you to [wozaiha](https://github.com/wozaiha) for adding Lightless Sync support and enabling multiple sync plugins to work together in [PR #2](https://github.com/ErgouHan2012/SlotFX/pull/2).
+
 Thank you to [0ceal0t](https://github.com/0ceal0t) and everyone who contributed to [VFXEditor](https://github.com/0ceal0t/Dalamud-VFXEditor).
 
 Early versions of SlotFX used VFXEditor to create, track, and release native AVFX instances. We later added built-in playback so players could use these effects without installing VFXEditor. SlotFX still supports VFXEditor.
 
-[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.0.zip)
+[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.2.zip)
 
 <details>
 <summary>SHA-256</summary>
 
 | File | SHA-256 |
 | --- | --- |
-| `SlotFX-0.3.11.0.zip` | `c18f09a245db244131ca46d5016a3c2198bbc067fc55c29ba4b98f1fd28371d1` |
+| `SlotFX-0.3.11.2.zip` | `6efe86a0df67fa5195ad0f566dddb4c6e16dc88aa64f03e88a5ec3455860458c` |
 | `SlotFX-Studio-0.3.11.0.zip` | `cd25d50aa52c008445e663a975d993841051ba94a966cba8d371a7246cbe24be` |
 
 </details>
