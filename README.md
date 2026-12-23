@@ -4,13 +4,17 @@
 
 **[更新日志 / Release notes](CHANGELOG.md)** · [安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.15.0.zip)**
 
-ErgouHan · SlotFX 0.3.18.1 · 国服卫月 / Dalamud CN API 15 · Windows x64
+ErgouHan · SlotFX 0.3.18.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
 佩戴装备、切换站姿或做出作品绑定的情感动作，让模型与光效跟随角色。作品可以自带高光、边缘光和流动扫光。
 
-**[查看 0.3.18.1 完整更新日志与同步范围](CHANGELOG.md)** · [下载播放器 ZIP](SlotFX-0.3.18.1.zip) · [下载 Studio 0.3.15.0](SlotFX-Studio-0.3.15.0.zip)
+**[查看 0.3.18.2 完整更新日志与同步范围](CHANGELOG.md)** · [下载播放器 ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.2.zip) · [下载 Studio 0.3.15.0](SlotFX-Studio-0.3.15.0.zip)
+
+**0.3.18.2** 修正部分分辨率设置下，角色身后的特效盖住人物的问题。DLSS / 动态分辨率场景**未经实测**，目前仅通过离线验证。
+
+去掉了脚印和试衣间等实验性功能的入口。输入 `/slotfx source` 或从「更多 → 模组来源」管理本地 PMP。特效栏和模板仍可使用。
 
 ### 安装
 
@@ -34,7 +38,7 @@ ErgouHan · SlotFX 0.3.18.1 · 国服卫月 / Dalamud CN API 15 · Windows x64
 | 在 Penumbra 启用作品，穿戴或幻化指定装备、切换绑定站姿 | 能看到默认动画、模型和已传输的附加光效。 |
 | 在游戏里做作品绑定的表情 | 能看到联动。双方分别根据角色动作播放，时间可能略有差异。 |
 | 作者写入作品的材质、高光、边缘光与扫光 | 可以看到，效果受各自光照与滤镜影响。 |
-| 直接在 SlotFX 导入、试穿染色、脚印、特效栏和模板 | 只在本机生效。 |
+| 直接在 SlotFX 导入、特效栏和模板 | 只在本机生效。 |
 | 手选动画、重播、调整位置、挂点、大小或旋转 | 只在本机生效。对方仍按作品设定和角色动作播放。 |
 | 定格选帧、景深、滤镜、显示开关、接收距离和显示上限 | 只在本机生效。 |
 
@@ -45,7 +49,7 @@ ErgouHan · SlotFX 0.3.18.1 · 国服卫月 / Dalamud CN API 15 · Windows x64
 - 在集体动作模式下用 `/slotfx photo` 定格本人的模型动画并选帧，用 `/slotfx play` 恢复。原生 AVFX 会继续播放。
 - 使用 AuroraShade 或 ReShade 时，可打开「外部景深使用模型深度」。作者只实测了一款截图软件。遇到严重崩溃请立即停用并反馈。
 - 输入 `/slotfx source` 打开模组目录或管理导入的 PMP。永久删除会清空所选解包目录，原始 PMP 和 Penumbra 的模组保留。
-- 试衣间和特效栏仍在实验中，暂不建议使用。
+- 旧版设置占用某个导入副本时，可在「已导入」中解除旧版关联，文件会保留。特效栏仍属实验功能，暂不建议使用。
 
 **合影和剧情**　等装备特效出现后再进 GPose。剧情中默认隐藏特效，想显示就打开 `/slotfx`，取消勾选「过场动画中隐藏特效」。这个开关不影响合影。
 
@@ -107,6 +111,10 @@ ErgouHan · SlotFX 0.3.18.1 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 SlotFX plays animated models and effects when you equip an item or enter an idle pose. Authors can bind animations to emotes and add material highlights, rim lights and sweeps. Each work supports up to 12 VFX layers.
 
+**0.3.18.2** addresses a depth issue that could draw effects over a character standing in front of them. DLSS and dynamic resolution have **not been tested in game**. Verification so far covers offline rendering only.
+
+The footprint and fitting room controls have been removed. Open **More → Mod source** or type `/slotfx source` to manage local PMPs. The effects panel and templates remain available.
+
 ### Install
 
 1. In Dalamud CN settings, open **Plugins → Third-party repositories**. Add this URL with **+** and save.
@@ -129,7 +137,7 @@ Both players should update SlotFX, enable Penumbra and **Sync VFX**, and allow f
 | Equipment, glamour or idle pose triggers from Penumbra | Paired players see the model, default animation and transferred VFX. |
 | Emotes bound by the author | Both clients follow the character's actions. Timing can differ slightly. |
 | Authored materials, highlights, rim lights and sweeps | Visible after transfer. Local lighting and filters can change the result. |
-| Direct imports, fitting, dyes, footprints, effect rack and templates | Local only. |
+| Direct imports, effect rack and templates | Local only. |
 | Manual animation selection, replay, size, position, rotation and attachment adjustments | Local only. Peers still follow the character's actions. |
 | GPose frames, depth of field, filters, visibility, distance and display limits | Local only. |
 
@@ -140,7 +148,7 @@ An enabled Penumbra mod can transfer files even while unequipped. Disable unused
 - In GPose, use `/slotfx photo` to freeze and scrub your model animations. Resume with `/slotfx play`. Native AVFX keep playing.
 - Model depth is available for external depth of field with AuroraShade or ReShade. The author has tested one capture tool. Disable the feature and report serious crashes.
 - Use `/slotfx source` to open your local folder or manage imports. Permanent deletion clears the selected unpacked folder. The original PMP and Penumbra installation are preserved.
-- The fitting room and effect rack are experimental. We recommend leaving them unused for now.
+- If an old setting blocks a local package, use **Unlink previous setting** under **Imports** to release it and keep the files. The effects panel is still experimental. We recommend leaving it unused for now.
 
 **Group Pose and cutscenes**　Wait for equipment effects to appear before entering GPose. To show effects in story scenes, open `/slotfx` and uncheck **Hide effects in cutscenes**. This setting leaves GPose unchanged.
 
@@ -196,14 +204,14 @@ Thank you to [0ceal0t](https://github.com/0ceal0t) and everyone who contributed 
 
 Early versions of SlotFX used VFXEditor to create, track, and release native AVFX instances. We later added built-in playback so players could use these effects without installing VFXEditor. SlotFX still supports VFXEditor.
 
-[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.1.zip)
+[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.2.zip)
 
 <details>
 <summary>SHA-256</summary>
 
 | File | SHA-256 |
 | --- | --- |
-| `SlotFX-0.3.18.1.zip` | `5b320e5ab69b8592f990eebb97051180b3559c943848d9677917105c202dd5e3` |
+| `SlotFX-0.3.18.2.zip` | `4150d9c8bb6d6cf53bebc2461a3d938c2742308c9e605ae79fe219e9187bf2d8` |
 | `SlotFX-Studio-0.3.15.0.zip` | `0fbeeea4467d336d8a5e39732c3750b99677a099284ec68773b0cf662c68fa63` |
 
 </details>
