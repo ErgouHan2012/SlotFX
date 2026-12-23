@@ -8,7 +8,6 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using GameObject=FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using VisibilityFlags=FFXIVClientStructs.FFXIV.Client.Game.Object.VisibilityFlags;
 using SlotFX.Core;
-using TerraFX.Interop.DirectX;
 
 namespace SlotFX.Game;
 
@@ -67,6 +66,19 @@ internal unsafe static partial class Scene
         if(gear.Length>(int)Slot.Facewear&&Compatibility.CanReadFacewear)
             gear[(int)Slot.Facewear]=ReadFacewear(human);
         var sk=human->Skeleton;
+        var status=ReadRoot((nint)sk,out anchor);
+        if(status!=Status.Ready)return status;
+        if(Vector3.DistanceSquared(anchor.Translation,player.Position)>2500)return Status.InvalidTransform;
+        id=new ActorId(player.GameObjectId,player.ObjectIndex,player.Address,(nint)draw,(nint)sk,territory);
+        return Status.Ready;
+    }
+    // Called only for the live skeleton validated by ReadCore or LatePose.
+    // A root-only effect does not require optional clothing bind tables.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static Status ReadRoot(nint skeleton,out Matrix4x4 anchor){
+        anchor=default;
+        if(!CanReadScene)return Status.IncompatibleLayout;
+        var sk=(Skeleton*)skeleton;
         if(sk==null||sk->PartialSkeletonCount==0||sk->PartialSkeletons==null)return Status.Loading;
         var pose=sk->PartialSkeletons[0].GetHavokPose(0);
         if(pose==null||pose->Skeleton==null)return Status.Loading;
@@ -78,20 +90,14 @@ internal unsafe static partial class Scene
             if(bones.Data[i].Name.String=="n_root"){index=i;break;}
         }
         if(index<0)return Status.MissingRoot;
-        bool localFirst=pose->ModelInSync==0 && pose->LocalInSync!=0;
-        var model=localFirst?pose->LocalPose:pose->ModelPose;
-        if(model.Data==null||index>=model.Length){
-            model=localFirst?pose->ModelPose:pose->LocalPose;
-            if(model.Data==null||index>=model.Length)return Status.MissingRoot;
-        }
-        var a=model.Data[index];var r=sk->Transform;
+        if(!SnapshotPose.Open(pose,bones.Length,out var snapshot)||!snapshot.Read(index,out var a,out _))
+            return Status.MissingRoot;
+        var r=sk->Transform;
         if(!FxMath.TryTrs(new(a.Scale.X,a.Scale.Y,a.Scale.Z),new(a.Rotation.X,a.Rotation.Y,a.Rotation.Z,a.Rotation.W),
             new(a.Translation.X,a.Translation.Y,a.Translation.Z),out var bone) ||
             !FxMath.TryTrs(r.Scale,r.Rotation,r.Position,out var world))return Status.InvalidTransform;
         anchor=bone*world;
-        if(!FxMath.Safe(anchor)||Vector3.DistanceSquared(anchor.Translation,player.Position)>2500)return Status.InvalidTransform;
-        id=new ActorId(player.GameObjectId,player.ObjectIndex,player.Address,(nint)draw,(nint)sk,territory);
-        return Status.Ready;
+        return FxMath.Safe(anchor)?Status.Ready:Status.InvalidTransform;
     }
 
     internal static bool Camera(out Matrix4x4 vp){
@@ -106,18 +112,12 @@ internal unsafe static partial class Scene
         vp=control->ViewProjectionMatrix;
         return FxMath.Safe(vp)&&vp!=default;
     }
-    // Only use an existing readable depth SRV. Never replace, bind for writes or alter the game texture.
-    internal static nint SceneDepth()=>Compatibility.CanReadDepth?ReadDepth():0;
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static nint ReadDepth()
-    {
-        var rt=RenderTargetManager.Instance();
-        if(rt==null || rt->DepthStencil==null)return 0;
-        var view=(ID3D11ShaderResourceView*)rt->DepthStencil->D3D11ShaderResourceView;
-        if(view==null)return 0;
-        D3D11_SHADER_RESOURCE_VIEW_DESC desc;view->GetDesc(&desc);
-        if(desc.ViewDimension!=D3D_SRV_DIMENSION.D3D_SRV_DIMENSION_TEXTURE2D)return 0;
-        return desc.Format is DXGI_FORMAT.DXGI_FORMAT_R24_UNORM_X8_TYPELESS or DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT or
-            DXGI_FORMAT.DXGI_FORMAT_R16_UNORM or DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS ? (nint)view : 0;
+    // Only take a read view. A missing or inconsistent depth sample must not
+    // cancel the colour submission or keep a previous frame's depth extent.
+    internal static DepthFrame CaptureDepth(nint device,uint width,uint height){
+        if(device==0)return new("device");
+        if(!Compatibility.CanReadDepth||!SceneDepthReader.Available)return new("layout");
+        try{return SceneDepthReader.Current(device,width,height);}
+        catch(Exception){return new("unavailable");}
     }
 }

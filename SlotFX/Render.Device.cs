@@ -88,10 +88,10 @@ internal unsafe sealed class Pipeline : IDisposable
     internal readonly ID3D11Device* Device;
     internal readonly ID3D11DeviceContext* Main,Deferred;
     internal readonly ID3D11VertexShader* Vs,BlitVs;
-    internal readonly ID3D11PixelShader* Ps,BlitPs,TransparentPs,CompositePs,ReducePs,LightPs,BlurXPs,BlurYPs;
+    internal readonly ID3D11PixelShader* Ps,BlitPs,TransparentPs,CompositePs,ReducePs,LightPs,BlurXPs,BlurYPs,PresentPs,PresentSrgbPs;
     internal readonly ID3D11InputLayout* Layout;
-    internal readonly ID3D11BlendState* Blend,Accumulate;
-    internal readonly ID3D11SamplerState* Sampler,Clamp;
+    internal readonly ID3D11BlendState* Blend,Accumulate,OverScene;
+    internal readonly ID3D11SamplerState* Sampler,Clamp,FinishSampler;
     internal readonly ID3D11DepthStencilState* Forward,Reverse,TestForward,TestReverse;
     internal readonly ID3D11RasterizerState* FillBoth,FillFront;
     internal readonly ID3D11Buffer* Scene,Palette;
@@ -113,6 +113,8 @@ internal unsafe sealed class Pipeline : IDisposable
             Ps=PixelShader(Compile(blobs,source,"PixelMain","ps_5_0"));
             BlitVs=VertexShader(Compile(blobs,source,"BlitVS","vs_5_0"));
             BlitPs=PixelShader(Compile(blobs,source,"BlitPS","ps_5_0"));
+            PresentPs=PixelShader(Compile(blobs,source,"PresentPS","ps_5_0"));
+            PresentSrgbPs=PixelShader(Compile(blobs,source,"PresentSrgbPS","ps_5_0"));
             TransparentPs=PixelShader(Compile(blobs,source,"TransparentPS","ps_5_0"));
             CompositePs=PixelShader(Compile(blobs,source,"CompositePS","ps_5_0"));
             ReducePs=PixelShader(Compile(blobs,source,"ReducePS","ps_5_0"));
@@ -127,6 +129,10 @@ internal unsafe sealed class Pipeline : IDisposable
                 DestBlendAlpha=D3D11_BLEND.D3D11_BLEND_INV_SRC_ALPHA,BlendOpAlpha=D3D11_BLEND_OP.D3D11_BLEND_OP_ADD,RenderTargetWriteMask=15
             };
             ID3D11BlendState* b=null; Blend=owned.Add(device->CreateBlendState(&d,&b),b);
+            var over=d;
+            over.RenderTarget[0].SrcBlend=D3D11_BLEND.D3D11_BLEND_SRC_ALPHA;
+            over.RenderTarget[0].RenderTargetWriteMask=7; // RGB only. Preserve the game's alpha channel.
+            OverScene=owned.Add(device->CreateBlendState(&over,&b),b);
             Forward=DepthState(D3D11_COMPARISON_FUNC.D3D11_COMPARISON_LESS_EQUAL);
             Reverse=DepthState(D3D11_COMPARISON_FUNC.D3D11_COMPARISON_GREATER_EQUAL);
             TestForward=DepthState(D3D11_COMPARISON_FUNC.D3D11_COMPARISON_LESS_EQUAL,false);
@@ -148,12 +154,17 @@ internal unsafe sealed class Pipeline : IDisposable
             s.AddressU=s.AddressV=s.AddressW=D3D11_TEXTURE_ADDRESS_MODE.D3D11_TEXTURE_ADDRESS_WRAP;
             s.MaxLOD=float.MaxValue;s.MaxAnisotropy=1;s.ComparisonFunc=D3D11_COMPARISON_FUNC.D3D11_COMPARISON_NEVER;
             ID3D11SamplerState* sampler=null;Sampler=owned.Add(device->CreateSamplerState(&s,&sampler),sampler);
+            var detail=s;
+            detail.Filter=D3D11_FILTER.D3D11_FILTER_ANISOTROPIC;
+            detail.MaxAnisotropy=8;
+            sampler=null;
+            FinishSampler=owned.Add(device->CreateSamplerState(&detail,&sampler),sampler);
             s.AddressU=s.AddressV=s.AddressW=D3D11_TEXTURE_ADDRESS_MODE.D3D11_TEXTURE_ADDRESS_CLAMP;
             Clamp=owned.Add(device->CreateSamplerState(&s,&sampler),sampler);
             Scene=Constant((uint)sizeof(DrawConstants));Palette=Constant((uint)(sizeof(Matrix4x4)*Core.Rig.MaxJoints));
         }catch{Dispose();throw;}
     }
-    private static ID3DBlob* Compile(Owned pool,byte[] shader,string name,string profile)
+    internal static ID3DBlob* Compile(Owned pool,byte[] shader,string name,string profile)
     {
         using var compiled=typeof(Pipeline).Assembly.GetManifestResourceStream(name+".cso");
         if(compiled!=null){
@@ -177,17 +188,18 @@ internal unsafe sealed class Pipeline : IDisposable
     private ID3D11InputLayout* Input(ID3DBlob* blob)
     {
         if(sizeof(Core.Vertex)!=Core.Vertex.Stride)throw new InvalidOperationException("顶点布局不匹配");
-        D3D11_INPUT_ELEMENT_DESC* a=stackalloc D3D11_INPUT_ELEMENT_DESC[9];
+        D3D11_INPUT_ELEMENT_DESC* a=stackalloc D3D11_INPUT_ELEMENT_DESC[10];
         static D3D11_INPUT_ELEMENT_DESC Field(byte* name,uint i,uint offset,DXGI_FORMAT f)
             =>new(){SemanticName=(sbyte*)name,SemanticIndex=i,Format=f,AlignedByteOffset=offset};
-        fixed(byte* pos="POSITION\0"u8,nrm="NORMAL\0"u8,uv="TEXCOORD\0"u8,col="COLOR\0"u8,j="BLENDINDICES\0"u8,w="BLENDWEIGHT\0"u8){
+        fixed(byte* pos="POSITION\0"u8,nrm="NORMAL\0"u8,uv="TEXCOORD\0"u8,col="COLOR\0"u8,j="BLENDINDICES\0"u8,w="BLENDWEIGHT\0"u8,b="BINORMAL\0"u8){
             a[0]=Field(pos,0,0,DXGI_FORMAT_R32G32B32_FLOAT);a[1]=Field(nrm,0,12,DXGI_FORMAT_R32G32B32_FLOAT);
             a[2]=Field(uv,0,24,DXGI_FORMAT_R32G32_FLOAT);a[3]=Field(col,0,32,DXGI_FORMAT_R32G32B32A32_FLOAT);
             a[4]=Field(j,0,48,DXGI_FORMAT_R16G16B16A16_UINT);a[5]=Field(j,1,56,DXGI_FORMAT_R16G16B16A16_UINT);
             a[6]=Field(w,0,64,DXGI_FORMAT_R32G32B32A32_FLOAT);a[7]=Field(w,1,80,DXGI_FORMAT_R32G32B32A32_FLOAT);
             a[8]=Field(uv,1,96,DXGI_FORMAT_R32G32_FLOAT);
+            a[9]=Field(b,0,104,DXGI_FORMAT_R8G8B8A8_UNORM);
             ID3D11InputLayout* t=null;
-            return owned.Add(Device->CreateInputLayout(a,9,blob->GetBufferPointer(),blob->GetBufferSize(),&t),t);
+            return owned.Add(Device->CreateInputLayout(a,10,blob->GetBufferPointer(),blob->GetBufferSize(),&t),t);
         }
     }
     private ID3D11VertexShader* VertexShader(ID3DBlob* b){
@@ -218,5 +230,6 @@ internal struct DrawConstants
 {
     internal Matrix4x4 World, Camera;
     internal Vector4 Tint, LightCutoff, Modes, Depth;
-    internal Vector4 Uv0, Uv1, Uv2, Uv3, Fx;
+    internal Vector4 Uv0, Uv1, Uv2, Uv3, Fx, DepthRect;
+    internal Core.FinishUniforms Finish;
 }

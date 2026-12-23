@@ -16,10 +16,35 @@ public sealed partial class Plugin
     private int selected,slot=5;
     private double copiedUntil;
     private string T(string zh,string en)=>english?en:zh;
+    private bool Traditional=>!english&&config.Language==""&&pi.UiLanguage?.ToLowerInvariant() is "zh-tw" or "zh-hk" or "zh-hant" or "zh-mo";
+    private static readonly string TitleSpaces=new(' ',96);
+    private string ProductTitle(string product,string id){
+        // Reserve a measured space on the native title bar. The suffix keeps
+        // its window ID, saved position and close button across UI languages.
+        // CalcTextSize rounds a run to whole pixels. Rounding every space
+        // independently can lose a full glyph at small sizes.
+        float space=Math.Max(1,(ImGui.CalcTextSize(TitleSpaces).X-1)/TitleSpaces.Length);
+        float prefix=ImGui.GetFontSize()*3.1f+ImGui.CalcTextSize(english?"Omnia Reborn":Traditional?"萬有復興":"万有复兴").X;
+        int count=Math.Clamp((int)MathF.Ceiling(prefix/space),1,TitleSpaces.Length);
+        return string.Concat(TitleSpaces.AsSpan(0,count),product,"###",id);
+    }
+    private void LocalizeMark(){
+        if(!Traditional)return;
+        float em=ImGui.GetFontSize();
+        var at=ImGui.GetWindowPos()+ImGui.GetStyle().FramePadding+new Vector2(2.26f*em,0);
+        var draw=ImGui.GetWindowDrawList();
+        var end=at+new Vector2(Math.Max(ImGui.CalcTextSize("万有复兴").X,ImGui.CalcTextSize("萬有復興").X)+1,em+1);
+        draw.PushClipRect(at-Vector2.One,end,false);
+        try{
+            var bg=ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)?ImGuiCol.TitleBgActive:ImGuiCol.TitleBg;
+            draw.AddRectFilled(at-Vector2.One,end,ImGui.GetColorU32(bg));
+            draw.AddText(at,ImGui.GetColorU32(OmniaReborn.Brand.Lilac),"萬有復興");
+        }finally{draw.PopClipRect();}
+    }
     private void UpdateLanguage(){
         english=config.InEnglish(pi.UiLanguage);
-        commandInfo.HelpMessage=T("装备特效设置。on 开启，off 停止，restart 重播，more 更多设置。",
-            "Equipment effects. Use on, off, restart or more for additional settings.");
+        commandInfo.HelpMessage=T("装备特效设置。on 开启，off 停止，restart 重播，more 更多，fx 特效栏，photo 拍照，freeze 定格，play 继续，frame 99 选帧。",
+            "Equipment effects. Use on, off, restart, more, fx or photo. In GPose use freeze, play, frame 99 or time 3.3.");
     }
     private void LanguageButton(){
         if(!ImGui.Button(english?"中文###language":"English###language",new Vector2(ImGui.GetFontSize()*5.4f,0)))return;
@@ -49,6 +74,7 @@ public sealed partial class Plugin
     }
     private string BriefStatus(){
         if(!config.Enabled)return T("已停用","Off");
+        if(room.HasFrames)return room.Rack.Count>0?T("特效播放中","Effects active"):T("试衣中","Trying on");
         if(!Scene.CanReadScene)return T("需要更新插件","Update required");
         if(mode==PlaybackScene.Cutscene&&activity=="过场期间已暂停")
             return T("过场中已隐藏","Hidden in cutscenes");
@@ -60,6 +86,7 @@ public sealed partial class Plugin
         if(localState!=Scene.Status.Ready)return T("已暂停","Paused");
         if(graphicsFailed)return T("模型已暂停","Models paused");
         if(playback.Running.Count!=0)return T("正在播放","Playing");
+        if(feet.State==Footprints.FootState.Ready&&Footprints.FootDetector.Available)return T("脚印已启用","Footprints on");
         if((config.PenSelf||config.PenRemote)&&!pen.Connected)return T("等待 Penumbra","Waiting for Penumbra");
         return T("等待装备或站姿","Ready");
     }
@@ -68,18 +95,27 @@ public sealed partial class Plugin
     {
         public override void PreDraw(){
             // Font size already includes the user's scale. Preserve position between pages.
+            if(plugin.config.Language==""&&plugin.english!=plugin.config.InEnglish(plugin.pi.UiLanguage))
+                plugin.UpdateLanguage();
+            WindowName=plugin.ProductTitle("SlotFX","SlotFXMain");
             float em=ImGui.GetFontSize();
-            ImGui.SetNextWindowSize(new Vector2((plugin.advanced?27f:19.5f)*em,0),ImGuiCond.Always);
-            if(plugin.advanced){
-                float limit=Math.Clamp(ImGui.GetIO().DisplaySize.Y*.81f,10*em,31*em);
+            float width=Math.Min((plugin.advanced||plugin.photoPage?27f:19.5f)*em,Math.Max(240,ImGui.GetIO().DisplaySize.X-24));
+            ImGui.SetNextWindowSize(new Vector2(width,0),ImGuiCond.Always);
+            if(plugin.advanced||plugin.photoPage){
+                // Small fonts still need the full frame padding for each option row.
+                float extra=(plugin.photoPage?2:3)*ImGui.GetFrameHeightWithSpacing()+
+                    ((plugin.photoPage?0:1)+(plugin.layerTrace.HasHidden?1:0))*ImGui.GetTextLineHeightWithSpacing();
+                float height=ImGui.GetIO().DisplaySize.Y;
+                float margin=(plugin.photoPage?2:1)*ImGui.GetFrameHeight();
+                float limit=Math.Clamp(MathF.Min(height-margin,height*.81f+extra),10*em,31*em+extra);
                 ImGui.SetNextWindowSizeConstraints(Vector2.Zero,new Vector2(float.MaxValue,limit));
             }
         }
         public override void Draw(){
-            if(plugin.config.Language==""&&plugin.english!=plugin.config.InEnglish(plugin.pi.UiLanguage))
-                plugin.UpdateLanguage();
-            OmniaReborn.Brand.Title(string.Empty,plugin.english);
-            if(plugin.advanced)plugin.MorePage(ImGui.GetFontSize());
+            OmniaReborn.Brand.Title("",plugin.english);
+            plugin.LocalizeMark();
+            if(plugin.photoPage)plugin.PhotoPage(ImGui.GetFontSize());
+            else if(plugin.advanced)plugin.MorePage(ImGui.GetFontSize());
             else plugin.PlayerPage(ImGui.GetFontSize());
         }
     }
@@ -90,7 +126,7 @@ public sealed partial class Plugin
         Divider();
         Flag(T("显示自己的特效###self","Show my effects###self"),ref config.PenSelf);
         bool sync=config.SyncVfx;
-        if(ImGui.Checkbox(T("同步 VFX (Lightless / Mare / PS)###sync","Sync VFX (Lightless / Mare / PS)###sync"),ref sync)){
+        if(ImGui.Checkbox(T("同步 VFX (LL / Mare / PS)###sync","Sync VFX (LL / Mare / PS)###sync"),ref sync)){
             config.SyncVfx=sync;Changed();
         }
         if(ImGui.Checkbox(T("内置 VFX 播放###builtin","Use built-in VFX player###builtin"),ref config.PenBuiltin)){
@@ -102,6 +138,7 @@ public sealed partial class Plugin
         ImGui.TextDisabled(BriefStatus());
         ImGui.SameLine(right);
         if(ImGui.Button(T("更多###more","More###more"),new Vector2(5.4f*em,0)))advanced=true;
+        if(mode==PlaybackScene.GPose)PhotoButton();
     }
     private void MorePage(float em){
         float right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X-5.4f*em;
@@ -116,6 +153,11 @@ public sealed partial class Plugin
         Section(T("我的作品","My mods")+"###mods",MyMods);
         Section(T("当前外观","Current appearance")+"###appearance",Look);
         Section(T("旧版作品","Legacy mods")+"###legacy",LegacyPage);
+        PhotoButton();
+        float half=(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)*.5f;
+        if(ImGui.Button(T("试衣间","Dressing room")+"###dressingRoom",new Vector2(half,0)))OpenWardrobe();
+        ImGui.SameLine();
+        if(Accent(T("特效栏与模板","Effects & templates")+"###fx",new(-1,0)))OpenEffects();
         Divider();
         if(ImGui.Button((clock.Elapsed.TotalSeconds<copiedUntil?T("已复制","Copied"):T("复制诊断","Copy diagnostics"))+"###copy")){
             ImGui.SetClipboardText(Diagnostics());copiedUntil=clock.Elapsed.TotalSeconds+2;
@@ -132,13 +174,30 @@ public sealed partial class Plugin
         if(config.SyncVfx)Flag(T("自动同步我的作品","Auto-sync my mods"),ref config.PenAutoSync);
         Flag(T("站姿道具","Idle props"),ref config.PenStanding);
         Flag(T("按场景遮挡模型","Use scene depth"),ref config.UseDepth);
+        if(ImGui.Checkbox(T("隐藏界面时在滤镜前合成","Before filters when HUD is hidden"),ref config.PhotoComposite)){
+            DropOldScene();
+            Changed();
+        }
+        Flag((Traditional?"解除作品與光效上限":T("解除作品与光效上限","Remove mod and VFX limits"))+"###unlimitedEffects",ref config.UnlimitedEffects);
+        if(ImGui.IsItemHovered())Tip((Traditional?"取消勾選可恢復下方設定。仍會檢查配對、裝備和作品檔案。":
+            T("同时解除同屏面数和加载预算。取消勾选可恢复下方设置。配对、装备和文件校验继续生效。",
+              "Also removes scene triangle and loading limits. Uncheck to restore the values below. Pairing, equipment and file checks stay active."))+"\n"+BudgetSummary());
+        ImGui.PushStyleColor(ImGuiCol.Text,new Vector4(1f,.57f,.54f,1f));
+        try{Line(Traditional?"關閉上限可能導致遊戲崩潰。":T("关闭上限可能导致游戏崩溃。","Removing limits may crash the game."));}
+        finally{ImGui.PopStyleColor();}
+        if(layerTrace.HasHidden)Line(layerTrace.HiddenSummary(english));
         Flag(T("配对玩家的模型","Paired models"),ref config.PenRemote);
         if(config.PenRemote){
             Flag(T("配对玩家的附加光效","Paired VFX"),ref config.PenRemoteLights);
             Adjust(T("显示距离","View distance"),ref config.Range,3,60);
         }
-        if(ImGui.SliderInt(T("作品上限","Max mods"),ref config.MaxInstances,1,16))Changed();
-        if(ImGui.SliderInt(T("光效层数上限","Max VFX layers"),ref config.MaxLayers,1,40))Changed();
+        ImGui.BeginDisabled(config.UnlimitedEffects);
+        try{
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X*.5f);
+            if(ImGui.SliderInt(T("作品上限","Max mods"),ref config.MaxInstances,1,16))Changed();
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X*.5f);
+            if(ImGui.SliderInt(Traditional?"光效層數上限":T("光效层数上限","Max VFX layers"),ref config.MaxLayers,1,40))Changed();
+        }finally{ImGui.EndDisabled();}
         Section(T("播放时间","Timing")+"###timing",()=>{
             Flag(T("普通作品共同起播","Sync regular loops"),ref config.PenClock);
             Flag(T("常驻作品共同起播","Sync persistent loops"),ref config.PenMotionClock);
@@ -244,6 +303,6 @@ public sealed partial class Plugin
             }
         }
         if(ImGui.Button(T("恢复作者绑定","Restore trigger"))){w.OverrideSlot=-1;Changed();}
-        Transform(ref w.Size,ref w.X,ref w.Y,ref w.Z);
+        LocalPlacement(p,ref w.Size,ref w.X,ref w.Y,ref w.Z,ref w.Sockets,pen.LegacyPlacement(p));
     }
 }

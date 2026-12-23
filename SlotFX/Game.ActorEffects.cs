@@ -33,7 +33,10 @@ internal sealed class ActorEffects:IAvfxPlayer
         api.Removed+=Forget;
     }
     private const int Capacity=41;
-    internal bool Full {get{lock(gate)return owned.Count>=Capacity;}}
+    private bool unlimited;
+    internal bool Unlimited {set{lock(gate)unlimited=value;}}
+    private bool AtCapacity=>!unlimited&&owned.Count>=Capacity;
+    internal bool Full {get{lock(gate)return AtCapacity;}}
     public bool Online=>!closed&&api.Online;
     private void Forget(nint effect){
         lock(gate){
@@ -73,11 +76,13 @@ internal sealed class ActorEffects:IAvfxPlayer
         }
     }
     public IEffect Spawn(EffectLayer layer,ActorId actor,Vector3 position){
-        if(actor.Address==0||!Safe(position)||layer.GamePath.Length>64||!Allowed.IsMatch(layer.GamePath))
+        if(actor.Address==0||!Safe(position)||layer.GamePath.Length>64||(!Allowed.IsMatch(layer.GamePath)&&
+            !(layer.Info.NeedsWorldPosition&&Footprints.FootprintFormat.TryRoot(layer.GamePath,out var root)
+               &&root.Layer==Footprints.StepLayer.Effect)))
             throw new InvalidOperationException("仅允许当前装备的 SlotFX 角色光效");
         lock(gate){
             if(unexpectedType)throw new InvalidOperationException("角色光效类型不匹配，当前会话已暂停创建");
-            if(!Online||opening||owned.Count>=Capacity)throw new InvalidOperationException("内置光效未就绪或超过预算");
+            if(!Online||opening||AtCapacity)throw new InvalidOperationException("内置光效未就绪或超过预算");
             opening=true;
         }
         try{

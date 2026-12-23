@@ -13,7 +13,8 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyName>SlotFX</AssemblyName>
-    <Version>0.3.11.2</Version>
+    <Version>0.3.18.1</Version>
+    <ApplicationIcon Condition="Exists('Omnia.ico')">Omnia.ico</ApplicationIcon>
     <DalamudApiLevel>15</DalamudApiLevel>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and '$(DALAMUD_HOME)' != ''">$(DALAMUD_HOME)</DalamudLibPath>
@@ -22,14 +23,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="DalamudPackager" Version="15.0.0" PrivateAssets="all" />
-    <Compile Include="src/**/*.cs" Condition="Exists('src')" />
-    <Compile Include="*.cs" Condition="!Exists('src')" />
-    <Reference Include="Dalamud;Dalamud.Bindings.ImGui;FFXIVClientStructs;InteropGenerator.Runtime;Lumina;Lumina.Excel;TerraFX.Interop.Windows;HexaGen.Runtime">
+    <None Update="SlotFX.Depth.*" CopyToOutputDirectory="PreserveNewest" TargetPath="%(Filename)%(Extension)" />
+    <Compile Include="*.cs" />
+    <Reference Include="Dalamud;Dalamud.Bindings.ImGui;FFXIVClientStructs;InteropGenerator.Runtime;Lumina;Lumina.Excel;TerraFX.Interop.Windows;HexaGen.Runtime;Newtonsoft.Json">
       <HintPath>$(DalamudLibPath)/%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <EmbeddedResource Include="shaders/Skin.hlsl" Condition="Exists('shaders/Skin.hlsl')" LogicalName="Skin.hlsl" />
-    <EmbeddedResource Include="Skin.hlsl" Condition="!Exists('shaders/Skin.hlsl')" LogicalName="Skin.hlsl" />
+    <EmbeddedResource Include="Skin.hlsl" LogicalName="Skin.hlsl" />
   </ItemGroup>
   <Target Name="CheckDalamud" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(DalamudLibPath)/Dalamud.dll')" Text="Set DALAMUD_HOME to the directory containing the CN API 15 Dalamud.dll." />
