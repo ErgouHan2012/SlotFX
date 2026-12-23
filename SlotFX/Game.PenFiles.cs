@@ -39,6 +39,19 @@ internal sealed class PenResolver(IDalamudPluginInterface pi,Vfx vfx)
         (objectCollection??=pi.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5")).InvokeFunc(index);
     private double refresh;
     internal bool Enabled()=>pi.GetIpcSubscriber<bool>("Penumbra.GetEnabledState").InvokeFunc();
+    // A valid resolution can point to a shared default. Temporary aliases
+    // require an explicit assignment to the local player, including in GPose.
+    internal bool AssignedToLocal(ActorId actor,out Guid id){
+        id=Guid.Empty;
+        if(actor.Address==0||(actor.IsPose?actor.PoseSource.Index:actor.Index)!=0)return false;
+        var (valid,assigned,(local,_))=CollectionInfo(0);
+        if(!valid||!assigned||local==Guid.Empty)return false;
+        if(actor.IsPose){
+            var (owner,(copy,_))=DrawInfo(actor.Draw);
+            if(owner!=actor.Address||copy!=local)return false;
+        }
+        id=local;return true;
+    }
     internal bool Collection(ActorId a,bool self,double now,out Guid id){
         if(a.IsPose){
             // Resolve files and spawn AVFX on the SAME object. An override on
@@ -137,6 +150,7 @@ internal sealed class PenEvents:IDisposable
 
 internal sealed record PenLabels(string Name,string[] Clips,string[] Layers)
 {
+    public string[]? EmoteClips {get;init;}
     internal static PenLabels Get(Project p,PenFile root,bool self){
         var fallback=new PenLabels(p.Spec.Name,p.Rig!.Clips.Select(c=>c.Name).ToArray(),p.Layers.Select(l=>l.Info.Name).ToArray());
         if(!self||!string.Equals(Path.GetFileName(root.Path),"slot.avfx",StringComparison.OrdinalIgnoreCase))return fallback;
@@ -150,14 +164,53 @@ internal sealed record PenLabels(string Name,string[] Clips,string[] Layers)
             var labels=o.Deserialize<PenLabels>()!;
             if(labels.Clips.Length!=fallback.Clips.Length||labels.Layers.Length!=fallback.Layers.Length||
                 labels.Clips.Concat(labels.Layers).Append(labels.Name).Any(s=>string.IsNullOrWhiteSpace(s)||s.Length>64||s.Any(char.IsControl)||s.Contains("##")))return fallback;
+            if(labels.EmoteClips is {} titles&&(titles.Length!=p.Rig.Emotes?.Tracks.Length||
+                titles.Any(s=>string.IsNullOrWhiteSpace(s)||s.Length>64||s.Any(char.IsControl)||s.Contains("##"))))
+                labels=labels with{EmoteClips=null};
             return labels;
         }catch(Exception){return fallback;}
     }
 }
 
-internal sealed record PenMesh(Project Work,PenLabels Labels);
+// GamePath is the virtual texture role. Cache paths and file stamps stay on
+// the actor's own PenEntry and cannot establish content equality.
+internal readonly record struct PenInputProof(string GamePath,int Length,string Digest);
+internal sealed record PenMesh(Project Work,PenLabels Labels)
+{
+    internal PenInputProof[]? ModelInputs {get;init;}
+    internal bool SameModel(PenMesh other)=>ModelInputs is {Length:>0} mine&&other.ModelInputs is {} theirs&&
+        Work.Spec.Equipment==other.Work.Spec.Equipment&&Work.Fingerprint.Length==64&&
+        Work.Fingerprint==other.Work.Fingerprint&&mine.All(t=>t.Digest.Length==64)&&mine.AsSpan().SequenceEqual(theirs);
+}
 internal sealed class PenRead
 {
+    // Remote playback uses only the primary clip. Do not decode extra poses
+    // or require their transfer. When all optional files are already present,
+    // a verified complete package can also qualify for immutable rig reuse.
+    private static bool VerifyAlternates(PenHeader header,Dictionary<string,PenFile> assets,
+        List<PenInputProof> proof,CancellationToken token){
+        if(header.ClipCount==1)return true;
+        if(assets.Count!=header.Textures.Length)
+            return false;
+        foreach(var map in header.Textures){
+            if(!map.Alternate)continue;
+            token.ThrowIfCancellationRequested();
+            if(!assets.TryGetValue(map.Path,out var file)||file.Length is <1 or >PenFormat.MaxPicture)return false;
+            try{
+                if(!file.Current())return false;
+                using var stream=new FileStream(file.Path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete,
+                                                4096,FileOptions.SequentialScan);
+                if(stream.Length!=file.Length)return false;
+                string digest=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stream));
+                token.ThrowIfCancellationRequested();
+                if(!digest.StartsWith(map.Hash,StringComparison.Ordinal)||!file.Current())return false;
+                proof.Add(new(map.Path,checked((int)file.Length),digest));
+            }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+                return false; // An optional clip must not block an otherwise valid remote work.
+            }
+        }
+        return true;
+    }
     // Bound concurrent decodes across all observed characters to reduce frame stalls in crowds.
     private readonly SemaphoreSlim slots=new(2,2);
     internal Task<T> Begin<T>(Func<T> read,CancellationToken token){
@@ -169,10 +222,21 @@ internal sealed class PenRead
         _=job.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,TaskContinuationOptions.OnlyOnFaulted|TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
         return job;
     }
-    internal static PenMesh Mesh(PenHeader header,PenFile root,bool self,Dictionary<string,PenFile> assets,CancellationToken token){
-        var p=PenDecoder.Decode(header,n=>assets[n].Read(),token,!self);
+    internal static PenMesh Mesh(PenHeader header,PenFile root,bool self,Dictionary<string,PenFile> assets,CancellationToken token,
+                                 bool collectProof=false){
+        // Only complete, verified remote model reads can contribute a Rig.
+        // PenDecoder checks the short authoring tags. For sharing we also keep
+        // the full SHA-256 of each exact input on this worker, never in Draw.
+        var proof=collectProof&&!self&&header.NativeInputs&&header.Binding.Slot!=Slot.Standing
+            ?new List<PenInputProof>(header.Textures.Length):null;
+        var p=PenDecoder.Decode(header,n=>assets[n].Read(),token,!self,
+            proof==null?null:(path,length,digest)=>proof.Add(new(path,length,digest)));
+        if(proof!=null&&(p.DirectSockets||p.ContinuousMotion||!VerifyAlternates(header,assets,proof,token)))proof=null;
         if(!root.Current())throw new IOException("装备入口已更新");
-        return new PenMesh(p,PenLabels.Get(p,root,self));
+        return new PenMesh(p,PenLabels.Get(p,root,self)){
+            ModelInputs=proof!=null&&proof.Count==header.Textures.Length
+                ?proof.ToArray():null
+        };
     }
     internal static string[] Layer(PenFile file){
         var paths=Avfx.Check(file.Read());

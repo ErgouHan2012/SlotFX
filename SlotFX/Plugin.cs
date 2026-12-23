@@ -7,6 +7,8 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using SlotFX.Core;
 using SlotFX.Game;
+using SlotFX.Wardrobe;
+using SlotFX.Footprints;
 
 namespace SlotFX;
 
@@ -21,7 +23,9 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ICommandManager commands;
     private readonly IPluginLog log;
     private readonly ITextureProvider textures;
+    private readonly IDataManager gameData;
     private readonly IGameGui gui;
+    private readonly IAddonLifecycle addons;
     private readonly string root;
     private readonly Configuration config;
     private readonly Vfx vfx;
@@ -31,6 +35,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private SceneSignals signals;
     private readonly PenSession pen;
     private readonly Playback playback;
+    private readonly PhotoTimeline photo=new();
     private readonly object gate=new();
     private readonly CancellationTokenSource cancel=new();
     private HandReadings selfHands;
@@ -43,9 +48,15 @@ public sealed partial class Plugin : IDalamudPlugin
     private Task<Catalog>? loading;
     private readonly WindowSystem windows=new("SlotFX");
     private readonly SettingsWindow settingsWindow;
+    private readonly DressingRoom room;
+    private readonly FootRuntime feet;
+    private readonly LayerVisibility visibility;
+    private readonly Portraits portraits=new();
+    private readonly FittingWindow fittingWindow;
+    private readonly EffectsWindow effectsWindow;
     private bool disposed, saved=true, dirty=true, remount=true, restart, mounted, commandRegistered,refreshPen;
     private double saveAt, nextCheck;
-    private Scene.Status localState;
+    private Scene.Status localState=Scene.Status.Inactive;
     private string activity="等待载入";
     private uint territory;
     private string senderInfo="请穿戴作品并启用总开关后核对";
@@ -56,22 +67,33 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface pi,IFramework framework,IClientState client,ICondition condition,
         IObjectTable objects,ICommandManager commands,IDataManager data,IPluginLog log,ITextureProvider textures,IGameGui gui,
-        ISigScanner scanner,IGameInteropProvider interop)
+        ISigScanner scanner,IGameInteropProvider interop,IAddonLifecycle addons)
     {
         this.pi=pi;this.framework=framework;this.client=client;this.condition=condition;
-        this.objects=objects;this.commands=commands;this.log=log;this.textures=textures;this.gui=gui;
+        gameData=data;
+        this.objects=objects;this.commands=commands;this.log=log;this.textures=textures;this.gui=gui;this.addons=addons;
         settingsWindow=new SettingsWindow(this);
         root=pi.AssemblyLocation.DirectoryName??throw new InvalidOperationException("找不到插件目录");
         config=pi.GetPluginConfig() as Configuration??new Configuration();
         if(config.Version<Configuration.CurrentVersion)saved=false;
         config.Sanitize();
         vfx=new Vfx(pi,data,objects,Report);
-        pairs=new Pairing(pi,vfx,PlayerAddresses);
+        pairs=new Pairing(pi,vfx,PlayerSources);
         poseActors=new GPoseActors(pi,objects);
-        pen=new PenSession(pi,vfx,config,pairs,new NativeFxFactory(scanner,interop,framework).Open){RequireUpload=true};
+        pen=new PenSession(pi,vfx,config,pairs,new NativeFxFactory(scanner,interop,framework).Open){
+            RequireUpload=true,EmoteReader=ActorEmotes.ForScene(vfx)};
+        equippedRoots=new(pen.PermittedFrame);
         playback=new Playback(pen,Report);
+        room=new DressingRoom(pi,data,vfx,pen,config,cancel.Token,Report);
+        feet=new FootRuntime(pi,data,vfx,pen,cancel.Token,Report);
+        visibility=new LayerVisibility(scanner,interop,framework,Report,ShownOutfit);
+        frameHooks=new FrameStageHooks(scanner,interop,framework,BeforePresent,BeforeDraw2D,BeforeHud,filterDepth.EndPresent);
+        fittingWindow=new FittingWindow(this);
+        effectsWindow=new EffectsWindow(this);
         try{
             windows.AddWindow(settingsWindow);
+            windows.AddWindow(fittingWindow);
+            windows.AddWindow(effectsWindow);
             commandInfo=new CommandInfo(OnCommand);
             UpdateLanguage();
             commandRegistered=commands.AddHandler(Command,commandInfo);
@@ -82,23 +104,30 @@ public sealed partial class Plugin : IDalamudPlugin
             // callback available and let the frame's scene policy gate playback.
             pi.UiBuilder.DisableCutsceneUiHide=true;
             pi.UiBuilder.Draw+=Draw;
+            pi.UiBuilder.ResizeBuffers+=OnResize;
             pi.UiBuilder.OpenMainUi+=Open;
             pi.UiBuilder.OpenConfigUi+=Open;
             framework.Update+=Update;
             Scan();
         }catch{Dispose();throw;}
     }
-    private void Open(){lock(gate){if(disposed)return;advanced=false;settingsWindow.IsOpen=true;}}
+    private void Open(){lock(gate){if(disposed)return;advanced=photoPage=false;settingsWindow.IsOpen=true;}}
     private void OnCommand(string command,string args){
         lock(gate){
             if(disposed)return;
+            if(PhotoCommand(args.Trim()))return;
             switch(args.Trim().ToLowerInvariant()){
                 case "on": SetEnabled(true);break;
                 case "stop":case "off":SetEnabled(false);break;
                 case "reload":Scan();break;
                 case "restart":restart=true;break;
-                case "more":advanced=true;settingsWindow.IsOpen=true;break;
-                default:settingsWindow.Toggle();advanced=false;break;
+                case "more":photoPage=false;advanced=true;settingsWindow.IsOpen=true;break;
+                case "wardrobe":case "try":case "试衣间":OpenWardrobe();break;
+                case "fx":case "特效栏":OpenEffects();break;
+                case "footprints":case "脚印":OpenWardrobe();footTab=true;footFilter="";break;
+                case "source":case "来源":OpenWardrobe();libraryTab=true;folderInput=room.LibraryDirectory;break;
+                case "clear":room.Clear();SelectFoot(null);break;
+                default:settingsWindow.Toggle();advanced=photoPage=false;break;
             }
         }
     }
@@ -117,7 +146,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void SetEnabled(bool enabled){
         config.Enabled=enabled;
         Changed(true);
-        if(!enabled)resetDevice=true;
+        if(!enabled){photo.Reset();resetDevice=true;DropOldScene();}
     }
     private void Changed(bool reloadResources=false){
         dirty=true;remount|=reloadResources;
@@ -131,8 +160,17 @@ public sealed partial class Plugin : IDalamudPlugin
             saveAt=clock.Elapsed.TotalSeconds+15;
         }
     }
-    private void Stop(){
+    private ulong PlayerId(){
+        try{return objects.LocalPlayer?.GameObjectId??0;}catch(Exception){return 0;}
+    }
+    private void Stop(bool transient=false){
+        photo.Reset();
+        visibility.Clear();
+        equippedRoots.Clear();
+        DropOldScene();
         meshFrames.Clear();
+        feet.Reset();
+        if(room.InUse)room.Pause(PlayerId(),clock.Elapsed.TotalSeconds,transient);
         playback.Clear();
         pen.Reset();
         poseActors.Reset();
@@ -142,9 +180,10 @@ public sealed partial class Plugin : IDalamudPlugin
         senderProject=null;nextSenderCheck=0;
         remount=dirty=true;
     }
-    private IEnumerable<nint> PlayerAddresses(){
+    private IEnumerable<PairSource> PlayerSources(){
         foreach(var candidate in objects.PlayerObjects)
-            if(candidate is IPlayerCharacter player&&player.IsValid())yield return player.Address;
+            if(candidate is IPlayerCharacter player&&player.IsValid())
+                yield return new(player.GameObjectId,player.ObjectIndex,player.Address);
     }
     private void Prepare(){
         var all=new List<Choice>();
@@ -184,7 +223,11 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         lock(gate){
             if(disposed)return;
-            try{Advance();}
+            try{
+                Advance();BeginSceneFrame();
+                if(CanFilterGear)visibility.Update(self,room.ActiveOutfit,room.OriginalSlots,skinSlots:room.SkinSlots);
+                else{visibility.Clear();sceneQueue.Revoke();}
+            }
             catch(Exception e){
                 SetEnabled(false);
                 Stop();
@@ -194,9 +237,20 @@ public sealed partial class Plugin : IDalamudPlugin
             }finally{poseActors.FinishFrame();}
         }
     }
+    private SceneSignals ReadSceneSignals()=>new(client.IsGPosing,condition[ConditionFlag.OccupiedInCutSceneEvent],
+        condition[ConditionFlag.WatchingCutscene],condition[ConditionFlag.WatchingCutscene78],pi.UiBuilder.CutsceneActive);
     private void Advance(){
         double now=clock.Elapsed.TotalSeconds;
+        feet.Poll(now);
+        PollImport();
+        if(room.ProfileChanged){room.ProfileChanged=false;saved=false;saveAt=now+.35;}
+        if(config.Enabled&&config.Footprint.Length>0&&room.Index==ModIndex.Empty&&!room.Scanning&&now>=retryIndex){
+            retryIndex=now+8;
+            room.Scan();
+        }
         if(!saved&&now>=saveAt)Save();
+        if(portraits.Working&&portraits.Finish(config.Outfits)){saved=false;saveAt=now+.4;}
+        if(room.InUse)room.Poll(PlayerId(),now);
         if(loading is {IsCompleted:true} job){
             loading=null;
             if(job.IsCompletedSuccessfully){
@@ -206,10 +260,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 resetDevice=true;selected=0;
             }else if(job.Exception!=null)Report("目录读取失败 "+job.Exception.GetBaseException().Message);
         }
-        localState=Scene.Status.Inactive;self=default;localRoot=default;
+        localState=Scene.Status.Inactive;self=default;localRoot=default;verifiedLocalPose=false;
         meshFrames.Clear();
         signals=default;
-        if(!config.Enabled&&!settingsWindow.IsOpen){
+        if(!config.Enabled&&!settingsWindow.IsOpen&&!fittingWindow.IsOpen){
             if(mounted)Stop();
             mode=PlaybackScene.World;
             activity="已停用";return;
@@ -221,8 +275,7 @@ public sealed partial class Plugin : IDalamudPlugin
             mode=PlaybackScene.World;
             return;
         }
-        signals=new(client.IsGPosing,condition[ConditionFlag.OccupiedInCutSceneEvent],
-            condition[ConditionFlag.WatchingCutscene],condition[ConditionFlag.WatchingCutscene78],pi.UiBuilder.CutsceneActive);
+        signals=ReadSceneSignals();
         uint zone=client.TerritoryType;
         if(territory!=zone||mode!=signals.Mode){
             Stop();territory=zone;mode=signals.Mode;
@@ -262,6 +315,10 @@ public sealed partial class Plugin : IDalamudPlugin
             if(player!=null)localState=Scene.Read(player,zone,selfGear,out self,out localRoot,out selfHands);
             activity=Scene.Reason(localState);
         }
+        verifiedLocalPose=mode==PlaybackScene.GPose&&subject is ICharacter&&player!=null&&self.IsPose&&
+            self.PoseSource.Address==player.Address&&self.PoseSource.GameId==player.GameObjectId&&
+            player.ObjectIndex==0&&self.Index==subject.ObjectIndex&&self.Address==subject.Address&&LayerVisibility.Local(self);
+        if((fittingWindow.IsOpen||effectsWindow.IsOpen)&&localState==Scene.Status.Ready)room.ObserveBody(self);
         if(!config.Enabled){
             if(mounted)Stop();
             activity="已停用 · "+activity;return;
@@ -271,15 +328,15 @@ public sealed partial class Plugin : IDalamudPlugin
         bool mayShowPeers=preview&&config.PenRemote&&poseActors.HasOriginal&&
             poseActors.Links.Any(link=>link.Source.ObjectIndex!=0);
         if(player==null||!localVisible&&!mayShowPeers){
-            if(mounted)Stop();
+            if(mounted)Stop(player!=null);
             return;
         }
         if(mounted&&now>=nextCheck){
             nextCheck=now+1;
             if(!vfx.CheckAvailable())dirty=remount=true;
         }
-        if(restart){playback.Clear();restart=false;}
-        if(refreshPen){playback.Clear();pen.Reset();refreshPen=false;}
+        if(restart){photo.Reset();playback.Clear();feet.Reset();if(room.InUse)room.Pause(PlayerId(),now,true);restart=false;}
+        if(refreshPen){playback.Clear();feet.Reset();pen.Reset();refreshPen=false;}
         if(dirty)Prepare();
         if(!preview && settingsWindow.IsOpen && advanced && (uint)selected<catalog.Projects.Length && (now>=nextSenderCheck||senderProject!=catalog.Projects[selected])){
             nextSenderCheck=now+1;
@@ -287,16 +344,39 @@ public sealed partial class Plugin : IDalamudPlugin
             senderInfo=config.For(senderProject).Trusted(senderProject)
                 ?pairs.CheckSender(senderProject,selfGear[(int)senderProject.Spec.Equipment.Slot]):"请先在作品页确认来源";
         }
-        playback.Begin(config.MaxInstances,config.MaxLayers,400000);
+        playback.Begin(config.MaxInstances,config.MaxLayers,unlimited:config.UnlimitedEffects);
+        if(mode==PlaybackScene.GPose&&localVisible&&self.IsPose)photo.Begin(self);
+        else photo.Reset();
+        var timeline=photo.Active?photo:null;
         bool pairedReady=(others.Count!=0||config.PenRemote)&&pairs.Poll(now);
+        pen.ResetWardrobe();
+        if(room.InUse){
+            try{
+                if(localVisible&&!graphicsFailed){
+                    room.Before(self,preview,now,meshFrames,SceneReady,!preview||subject is ICharacter,timeline);
+                    playback.ReserveLocal(room.ReservedWorks,room.ReservedLayers,room.ReservedTriangles);
+                }
+                else room.Pause(PlayerId(),now,!graphicsFailed);
+            }catch(Exception ex){room.Fault(PlayerId(),now,ex);}
+        }
+        // Footprints have their own selection. The master switch and scene
+        // checks above still apply, as does the shared remaining layer budget.
+        feet.Begin(self,config.Footprint,room.Index,localVisible&&!preview&&!graphicsFailed,now,config.StandaloneWardrobe);
+        if(feet.RefreshRequested&&!room.Scanning&&now>=retryIndex){
+            retryIndex=now+4;
+            room.Scan();
+        }
+        pen.WardrobeLights|=!config.StandaloneWardrobe&&feet.NeedsPlayer;
         pen.Begin(now,self,mode);
         if(localVisible){
             pen.Observe(playback,self,selfGear,localRoot,true,preview?default:pen.ReadStand(self,player.Position,localRoot,true),selfHands);
             if(self.IsPose&&config.PenSelf)poseActors.Mark(self.Index,
                 pen.LocalPoseResolved?GPoseActors.Result.Collection:GPoseActors.Result.NoCollection);
             foreach(var choice in mine){
+                if((pen.GearOverrideSlots&(1<<(int)choice.Binding.Slot))!=0||pen.LocalOverride(choice.Project))continue;
                 var gear=selfGear[(int)choice.Binding.Slot];
-                playback.Offer(preview?choice with{Shared=false}:choice,new ActorSample(self,localRoot,true,gear,true));
+                var local=pen.PlaceLegacy(preview?choice with{Shared=false}:choice,self,gear);
+                playback.Offer(local,new ActorSample(self,localRoot,true,gear,true));
             }
         }
         if(preview&&config.PenRemote){
@@ -346,13 +426,20 @@ public sealed partial class Plugin : IDalamudPlugin
             }
         }
         pen.End();
-        playback.End(now,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()*.001);
-        foreach(var item in playback.Running.Values)item.Collect(meshFrames);
-        if(playback.Running.Count==0&&pen.Entries.Any())activity=pen.Entries.First().Status;
+        if(localVisible&&room.HasRigs){
+            try{room.Effects(self,localRoot,now,meshFrames,timeline);}
+            catch(Exception ex){room.Fault(PlayerId(),now,ex);}
+        }
+        playback.End(now,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()*.001,timeline);
+        photo.End();
+        if(equippedRoots.Collect(playback,objects,meshFrames))DropOldScene();
+        feet.Frame(condition,now,meshFrames,Math.Max(0,config.LayerLimit-room.Layers-playback.ActiveLayers));
+        if(room.HasFrames||feet.State==FootState.Ready)activity="试衣间";
+        else if(playback.Running.Count==0&&pen.Entries.Any())activity=pen.Entries.First().Status;
         else if(playback.Running.Count==0)activity=config.PenSelf?"等待 Penumbra 装备作品":"等待匹配的装备外观";
         else activity="正在播放";
         if(preview){
-            if(playback.Running.Count==0){
+            if(playback.Running.Count==0&&!room.HasFrames){
                 if(!localVisible)activity=subject==null?(story?"等待角色":"等待合影角色"):Scene.Reason(localState);
                 else if(self.IsPose&&config.PenSelf&&pen.Connected&&!pen.LocalPoseResolved)
                     activity=story?"等待过场角色的收藏集":"等待合影角色的收藏集";
@@ -363,17 +450,21 @@ public sealed partial class Plugin : IDalamudPlugin
     public void Dispose(){
         if(disposed)return;
         framework.Update-=Update;
+        EndSceneFrames();
+        frameHooks.Dispose();
+        filterDepth.Dispose();
         pi.UiBuilder.Draw-=Draw;
+        pi.UiBuilder.ResizeBuffers-=OnResize;
         pi.UiBuilder.OpenMainUi-=Open;
         pi.UiBuilder.OpenConfigUi-=Open;
         if(commandRegistered)commands.RemoveHandler(Command);
         lock(gate){
             if(disposed)return;
-            disposed=true;cancel.Cancel();
+            disposed=true;cancel.Cancel();CloseMenu();portraits.Cancel();
             windows.RemoveAllWindows();
-            try{Stop();Save();}
+            try{feet.Dispose();if(room.InUse)room.Shutdown(PlayerId(),clock.Elapsed.TotalSeconds);Stop();Save();}
             finally{
-                pen.Dispose();ReleaseDevice();cancel.Dispose();
+                visibility.Dispose();pen.Dispose();ReleaseDevice();sceneQueue.Dispose();cancel.Dispose();
             }
         }
     }

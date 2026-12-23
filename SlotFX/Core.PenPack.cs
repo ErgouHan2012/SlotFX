@@ -144,14 +144,17 @@ internal static class PenDecoder
         Check(w is >0 and <=4096&&h is >0 and <=4096&&a.Length==80+w*h*bpp,"贴图尺寸或数据长度异常");
         return (w,h);
     }
-    internal static Project Decode(PenHeader header,Func<string,byte[]> read,CancellationToken token=default,bool primaryOnly=false){
+    internal static Project Decode(PenHeader header,Func<string,byte[]> read,CancellationToken token=default,bool primaryOnly=false,
+                                   Action<string,int,string>? verifiedInput=null){
         long bytes=header.Asset.Length;
         byte[] Get(int index){
             token.ThrowIfCancellationRequested();
             var tx=header.Textures[index];var data=read(tx.Path);
             bytes+=data.LongLength;
             Check(data.Length<=PenFormat.MaxPicture&&bytes<=PenFormat.MaxRig,"模型超出读取预算");
-            Check(PenFormat.Hex(data).StartsWith(tx.Hash,StringComparison.Ordinal),"贴图指纹不一致，等待完整同步");
+            var digest=PenFormat.Hex(data);
+            Check(digest.StartsWith(tx.Hash,StringComparison.Ordinal),"贴图指纹不一致，等待完整同步");
+            verifiedInput?.Invoke(tx.Path,data.Length,digest);
             return data;
         }
         var ranges=Avfx.MeshRanges(header.Asset);
@@ -170,6 +173,7 @@ internal static class PenDecoder
             Check(sw==PenFormat.SkinWidth&&sh==(total+255)/256,"模型的权重图尺寸不匹配");
         }
         int stride=0,period=0,bones=0;
+        EmoteSet? emotes=null;
         Layer[] timeline=[];
         var clips=new Clip[primaryOnly?1:header.ClipCount];
         long ram=bytes;
@@ -196,6 +200,11 @@ internal static class PenDecoder
                         "同一动作的原始骨骼挂点与关节表不一致");
                 }
                 Check(bones is >=1 and <=Rig.MaxJoints,"骨骼数超限");
+                if(header.NativeInputs&&header.ClipCount==1&&header.Binding.Slot!=Slot.Standing&&
+                   header.Fps==EmoteSet.Fps&&timeline.All(x=>!x.Attached&&!x.NativeMotion)){
+                    emotes=EmoteAtlas.Read(weights,source,bones,period,token,stride-bones);
+                    ram+=emotes?.Bytes??0;
+                }
             }
             Check(w==stride*3&&h==period+1,"动画帧数或骨骼数不符");
             var matrices=new Matrix4x4[stride*h];
@@ -245,6 +254,11 @@ internal static class PenDecoder
                 scrolls.Add(first,RigAtlas.Scroll(weights,first,j));
             }
         }
+        bool hasMaps=header.NativeInputs&&header.Binding.Slot!=Slot.Standing&&FinishMaps.Present(weights);
+        int baseImages=pictures.Length;
+        var maps=hasMaps?FinishMaps.Decode(weights,header.MaterialStarts,ref pictures,emotes):null;
+        for(int j=baseImages;j<pictures.Length;j++)ram+=pictures[j].Mips.Length;
+        Check(ram<=PenFormat.MaxRig,"表面材质总量超限");
         int vertex=0,material=0;
         for(int i=0;i<ranges.Length;i++){
             if(material+1<header.MaterialCount&&i==header.MaterialStarts[material+1])material++;
@@ -278,10 +292,25 @@ internal static class PenDecoder
             Check(light.LengthSquared()<=100&&cutoff is >=0 and <=1,"材质参数异常");
             var mode=resource.Role;
             var mat=new Surface(Vector4.One,light,material,(AlphaMode)(mode[^3]-'0'),cutoff,mode[^2]=='1',mode[^1]=='1',scroll);
+            if(header.NativeInputs){
+                int first=header.MaterialStarts[material];
+                mat=mat with{Rim=RimLight.FromAtlas(weights,first),Sweep=UvSweep.FromAtlas(weights,first),
+                    Finish=header.Binding.Slot==Slot.Standing||hasMaps&&maps==null?default:Finish.FromAtlas(weights,first),
+                    Maps=maps?[first]??default};
+            }
             geometry[i]=new(vtx,indices,mat,bones-1,true);parts[i]=new(0,0,i);
         }
         var skin=new Skin(Enumerable.Range(0,bones).ToArray(),Enumerable.Repeat(Matrix4x4.Identity,bones).ToArray());
-        var rig=new Rig(nodes,Enumerable.Range(0,stride).ToArray(),[skin],geometry,parts,clips,[]){Pixels=pictures};
+        var rig=new Rig(nodes,Enumerable.Range(0,stride).ToArray(),[skin],geometry,parts,clips,[]){
+            Pixels=pictures,PenFingerprint=header.Fingerprint,Emotes=emotes};
+        // Keep the entire run on one material, even if it spans several draws.
+        for(int m=0;m<header.MaterialCount;m++){
+            int start=header.MaterialStarts[m],end=m+1<header.MaterialCount?header.MaterialStarts[m+1]:parts.Length;
+            var surface=geometry[start].Surface;
+            if((!surface.Sweep.Valid&&!surface.Finish.RequiresUv&&!surface.Maps.Any)||UvSweep.HasUv(rig,start,end))continue;
+            for(int i=start;i<end;i++)geometry[i]=geometry[i] with{Surface=geometry[i].Surface with{
+                Sweep=default,Finish=surface.Finish.RequiresUv||surface.Maps.Any?default:surface.Finish,Maps=default}};
+        }
         var spec=new Blueprint{Id="pen."+header.Key,Name=header.Id,SchemaVersion=2,Version="2.0",Fps=header.Fps,LoopFrames=period,
             Equipment=header.Binding,Stand=stand,Layers=timeline,Animation=clips[0].Name,Phase=stand==null?Phase.Shared:Phase.Equip,
             MareSignal=new Signal{GamePath=header.GamePath,Sha256=header.Fingerprint}};

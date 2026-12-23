@@ -3,8 +3,11 @@ namespace SlotFX.Core;
 
 internal sealed partial class Glb
 {
-    private Rig Load()
+    private Rig Load(bool motionLibrary)
     {
+        if(motionLibrary)
+            foreach(var name in new[]{"images","textures","materials","meshes","skins"})
+                Must(List(root,name,0).Length==0,"动作库仅接受局部骨骼动画");
         var images=List(root,"images",64).Select(ReadImage).ToArray();
         var tex=List(root,"textures",128).Select(t=>{
             var index=Int(t,"source",-1); Pick(images,index); return index; }).ToArray();
@@ -67,7 +70,7 @@ internal sealed partial class Glb
                 parts.Add(new DrawPart(i,skin,g));
             }
         }
-        Must(parts.Count>0 && parts.Sum(p=>(long)all[p.Geometry].Triangles.Length)<=900000,"没有可见网格或三角面超过 30 万");
+        Must(motionLibrary?parts.Count==0:parts.Count>0 && parts.Sum(p=>(long)all[p.Geometry].Triangles.Length)<=900000,"没有可见网格或三角面超过 30 万");
         var clips=List(root,"animations",64).Select((a,i)=>ReadClip(a,i,bones)).ToArray();
         Must(clips.Select(c=>c.Name).Distinct(StringComparer.Ordinal).Count()==clips.Length,"动画不能重名");
         return new Rig(bones,topo.ToArray(),skins,all.ToArray(),parts.ToArray(),clips,images);

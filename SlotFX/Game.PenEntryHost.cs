@@ -29,7 +29,7 @@ internal sealed partial class PenSession
         get{foreach(var e in entries.Values)if(IsArmed(e))return true;return false;}
     }
     internal bool CanArm(PenEntry e)=>!InPreview&&!e.Actor.IsPose&&(e.Slot!=Slot.Standing||e.StandReady)&&settings.PenSelf&&e.Self&&e.ActorRoute&&!e.EquipmentRoute&&
-        e.Header is {NativeInputs:true}&&e.Mesh!=null&&settings.ForPen(e.Mesh.Work).Active;
+        e.Header is {NativeInputs:true}&&e.Mesh!=null&&!LocalOverride(e.Mesh.Work)&&settings.ForPen(e.Mesh.Work).Active;
     internal void Arm(PenEntry e){
         if(!CanArm(e)||now<nextManual||IsArmed(e)||e.EntryEffect!=null)return;
         nextManual=now+2;e.Marker=MarkerMode.Manual;e.MappingChecks=0;e.ProbeEntry=0;

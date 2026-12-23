@@ -178,6 +178,16 @@ internal sealed unsafe record ClientCompatibility(string Version,string? SceneEr
         Layout<hkaSkeleton>(136,("ParentIndices",24,typeof(hkArray<short>)));
         Layout<hkArray<short>>(16,("Data",0,typeof(short*)),("Length",8,typeof(int)));
     }
+    internal static string? InspectClothing()=>Check(ClothingLayout);
+    internal static string? InspectHeldModel()=>Check(HeldModelLayout);
+    private static void HeldModelLayout(){
+        Layout<Weapon>(2656,("Skeleton",160,typeof(Skeleton*)));
+    }
+    private static void ClothingLayout(){
+        Layout<Human>(3280,("RaceSexId",2720,typeof(ushort)));
+        Layout<hkaSkeleton>(136,("ParentIndices",24,typeof(hkArray<short>)),("ReferencePose",56,typeof(hkArray<hkQsTransformf>)));
+        Layout<hkArray<short>>(16,("Data",0,typeof(short*)),("Length",8,typeof(int)));
+    }
     private static void CameraLayout(){
         Layout<Control>(30448,("ViewProjectionMatrix",30384,typeof(MathFx.Matrix4x4)));
         Method<Control>("Instance",typeof(Control*),true);
@@ -188,6 +198,7 @@ internal sealed unsafe record ClientCompatibility(string Version,string? SceneEr
         Layout<RenderTargetManager>(1856,("DepthStencil",112,typeof(Texture*)));
         Method<RenderTargetManager>("Instance",typeof(RenderTargetManager*),true);
         Layout<Texture>(200,("D3D11ShaderResourceView",112,typeof(void*)));
+        if(!SceneDepthReader.Available)throw new InvalidOperationException("场景深度尺寸字段不可用");
     }
     private static void EffectLayout(){
         Layout<VfxObject>(912,("VirtualTable",0,typeof(VfxObject.VfxObjectVirtualTable*)),("Position",80,typeof(MathFx.Vector3)));

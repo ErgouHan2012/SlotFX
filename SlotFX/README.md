@@ -1,22 +1,41 @@
-# SlotFX 玩家端
+# 万有复兴 · SlotFX 玩家端
 
-这里是国服卫月的插件源码。只想用插件，请看[安装说明](../README.md)。
+这里是国服卫月 API 15 的播放器源码。前往[安装说明](../README.md)下载成品或独立制作工具。请先阅读[更新日志](../CHANGELOG.md)中的同步范围和实验功能提示。
 
-## 编译
+## 构建播放器
 
-安装 .NET 10 SDK，先用国服启动器运行一次卫月。打开这个目录，在 PowerShell 中执行
+在 Windows x64 安装 PowerShell 7.6，先用国服启动器运行一次卫月。在此目录执行
+
+```powershell
+pwsh -NoProfile -File .\build.ps1
+```
+
+默认使用 `%APPDATA%\XIVLauncherCN\addon\Hooks\dev`。也可用 `-DalamudLibPath` 指向包含 `Dalamud.dll` 和配套引用的目录。此脚本编译并嵌入 15 个着色器入口、HLSL 源码和图标，校验配套景深组件，输出至 `out/Runtime`。只做编译检查时传入 `-CheckOnly`。
+
+| 输出文件 | 用途 |
+| --- | --- |
+| `SlotFX.dll` | 插件本体 |
+| `SlotFX.json` | 卫月清单 |
+| `SlotFX.Depth.dll` | 与本版匹配的外部景深组件 |
+| `SlotFX.Depth.ReShade-LICENSE.md` | 组件使用的 ReShade 许可 |
+
+保留四个文件，避免不同版本混用。外部景深功能可在拍照面板单独开关。内置光效会检查客户端版本。版本不匹配时可在「更多」查看停用原因。
+
+## 在 IDE 里开发
+
+安装 .NET 10 SDK，执行下列命令。若不用默认的卫月目录，请先设置环境变量 `DALAMUD_HOME`。
 
 ```powershell
 dotnet restore SlotFX.csproj --locked-mode
 dotnet build SlotFX.csproj -c Release --no-restore
 ```
 
-默认从 `%APPDATA%\XIVLauncherCN\addon\Hooks\dev` 读取 API 15。使用其他目录时，先将环境变量 `DALAMUD_HOME` 设为包含 `Dalamud.dll` 的文件夹。
+项目文件供 IDE 和本机 SDK 编译使用，发布包使用上方 PowerShell 流程。仓库沿用平铺文件名，例如 `Game.FilterDepth.cs` 对应游戏接口，`Render.Device.cs` 对应渲染设备。
 
-构建完成后，在 `bin/Release/SlotFX/` 中找到 `latest.zip`。
+## 快速检查
 
-## 测试
+在卫月中只启用一份 SlotFX。打开 Penumbra 并启用配套作品，输入 `/slotfx`，打开总开关，穿戴作品指定的装备。用 Studio 中的星潮鳐联动示例时可站立执行 `/bow`，检查模型从环游切到致意再恢复。要测试配对效果，请在两端按[同步说明](../README.md#哪些效果能同步)设置。
 
-在卫月里加载编译好的 SlotFX，启用 Penumbra 和支持 SlotFX 的 PMP。输入 `/slotfx` 打开总开关，穿上对应装备。要测试同步，双方都需启用 SlotFX、Penumbra 和已配对的同步插件。
+## Build the player
 
-内置光效会核对国服 DX11 客户端版本。版本不匹配时会停用内置光效，具体原因可在「更多」里查看。
+On Windows x64, run `pwsh -NoProfile -File .\build.ps1` with PowerShell 7.6 and the Dalamud CN API 15 references. Use `-DalamudLibPath` for a custom SDK location. Keep all four files from `out/Runtime` together. The release build embeds the shader programs and checks the matching depth library and license. Use the project file for IDE builds with the .NET 10 SDK. See the [installation and pairing guide](../README.md#english) for usage.

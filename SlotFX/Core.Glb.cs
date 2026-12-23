@@ -10,7 +10,7 @@ internal sealed partial class Glb
     private readonly J[] views, accessors;
     private int vertices, indices, keyBudget = 2_000_000;
     private int pixelsLeft = 24_000_000;
-    internal static Rig Read(byte[] data)
+    internal static Rig Read(byte[] data,bool allowFinish=true,bool motionLibrary=false)
     {
         Must(data.Length is >= 28 and <= 96*1024*1024, "GLB 长度不在允许范围");
         Must(U32(data,0)==0x46546C67 && U32(data,4)==2 && U32(data,8)==data.Length,"需要 glTF 2.0 二进制 GLB");
@@ -19,14 +19,18 @@ internal sealed partial class Glb
         int chunk = 20+jsonSize;
         Must(U32(data,chunk+4)==0x004E4942 && U32(data,chunk)==data.Length-chunk-8,"GLB 只能包含 JSON 和内嵌 BIN");
         using var json=JsonDocument.Parse(data.AsMemory(20,jsonSize),new JsonDocumentOptions{MaxDepth=40});
-        return new Glb(json.RootElement,data.AsMemory(chunk+8)).Load();
+        var reader=new Glb(json.RootElement,data.AsMemory(chunk+8)){allowFinish=allowFinish};
+        var rig=reader.Load(motionLibrary);
+        return reader.finishNotes.Count==0?rig:rig with{FinishNotes=reader.finishNotes.ToArray()};
     }
     private Glb(J doc,ReadOnlyMemory<byte> bin)
     {
         root=doc;
         Must(root.GetProperty("asset").GetProperty("version").GetString()=="2.0","仅支持 GLB 2.0");
-        foreach(var ext in List(root,"extensionsRequired",16))
+        foreach(var ext in List(root,"extensionsRequired",16)){
+            if(ext.GetString()=="KHR_materials_specular"){requiredSpecular=true;continue;}
             Must(ext.GetString()=="KHR_materials_unlit","不支持必需扩展 "+ext.GetString());
+        }
         J buf=List(root,"buffers",1).Single();
         int size=Int(buf,"byteLength",-1);
         Must(!Has(buf,"uri") && size>0 && size<=bin.Length && bin.Length-size<=3,"请内嵌所有 GLB 资源");
@@ -172,8 +176,9 @@ internal sealed partial class Glb
         bool unlit=m.TryGetProperty("extensions",out var extensions) && Has(extensions,"KHR_materials_unlit");
         var alpha=Text(m,"alphaMode","OPAQUE") switch {
             "OPAQUE"=>AlphaMode.Opaque, "MASK"=>AlphaMode.Mask, "BLEND"=>AlphaMode.Blend,_=>throw new InvalidDataException("未知透明模式")};
+        var finish=ReadFinish(m,pbr,extensions,textureSlots,unlit,out var maps);
         return new Surface(color,glow,tex,alpha,m.TryGetProperty("alphaCutoff",out var cut)?Finite(cut.GetSingle()):.5f,
-            m.TryGetProperty("doubleSided",out var ds)&&ds.GetBoolean(),unlit,scroll);
+            m.TryGetProperty("doubleSided",out var ds)&&ds.GetBoolean(),unlit,scroll){Finish=finish,Maps=maps};
     }
     private Geometry ReadGeometry(J p,Surface[] materials)
     {
@@ -229,6 +234,18 @@ internal sealed partial class Glb
         }
         foreach(ref var v in verts.AsSpan())v.Normal=v.Normal.LengthSquared()<1e-16f?Vector3.UnitY:Vector3.Normalize(v.Normal);
         Must(mat.Image<0 || uv!=null,"使用底色贴图时必须有 UV");
+        if(mat.Maps.Any){
+            bool hasUv=false;
+            for(int j=0;j+2<list.Length&&!hasUv;j+=3){
+                var start=verts[list[j]].UV;
+                var b=verts[list[j+1]].UV-start;var c=verts[list[j+2]].UV-start;
+                hasUv=MathF.Abs(b.X*c.Y-b.Y*c.X)>1e-12f;
+            }
+            if(!hasUv){
+                finishNotes.Add("GLB 网格缺少可用的主 UV，已保留原始着色。");
+                mat=mat with{Maps=default,Finish=default};
+            }
+        }
         return new Geometry(verts,list,mat,maxJoint,j0.HasValue);
     }
 }

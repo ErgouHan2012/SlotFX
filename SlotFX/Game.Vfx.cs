@@ -130,6 +130,8 @@ internal sealed class Vfx(IDalamudPluginInterface pi,IDataManager data,IObjectTa
     internal bool ActorPresent(ActorId id)=>table.GetObjectAddress(id.Index)==id.Address&&
         (!id.IsPose||table.GetObjectAddress(id.PoseSource.Index)==id.PoseSource.Address);
     internal bool Original(string path)=>data.FileExists(path);
+    internal byte[]? OriginalLight(string path)=>path.StartsWith("vfx/",StringComparison.Ordinal)&&
+        path.EndsWith(".atex",StringComparison.Ordinal)&&Wardrobe.LocalFiles.GamePath(path)?data.GetFile(path)?.Data:null;
     private void Stage(Project p){
         p.ConfirmResources();
         if(p.GameFiles.FirstOrDefault(f=>!data.FileExists(f)) is string missing)
@@ -201,12 +203,15 @@ internal sealed class Vfx(IDalamudPluginInterface pi,IDataManager data,IObjectTa
         }
         return true;
     }
-    public IEffect Start(Project p,EffectLayer layer,ActorId owner,Vector3 position)
+    internal void VerifyLayer(Project p,EffectLayer layer,ActorId owner)
     {
         if(!Ready(p)||table.GetObjectAddress(owner.Index)!=owner.Address)throw new InvalidOperationException("角色或光效宿主已失效");
         if(p.Paths.TryGetValue(layer.GamePath,out string? own)&&!p.Current(own))throw new InvalidOperationException("文件已更改，请重读作品");
         if(mounts.TryGetValue(layer.GamePath,out string? file) && !SamePath(GamePath(layer.GamePath,owner.Index),file))
             throw new InvalidOperationException("角色收藏集无法解析该 AVFX");
+    }
+    public IEffect Start(Project p,EffectLayer layer,ActorId owner,Vector3 position){
+        VerifyLayer(p,layer,owner);
         return editor!.Spawn(layer,owner,position);
     }
     internal void Revoke(){

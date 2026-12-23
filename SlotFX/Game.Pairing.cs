@@ -25,16 +25,27 @@ internal static class Proof
     }
 }
 
-internal sealed class Pairing(IDalamudPluginInterface pi,Vfx vfx,Func<IEnumerable<nint>> playerAddresses)
+// The sync services expose only addresses. A pose copy must authorize against
+// its live world source, and a redraw of the same character may change Draw.
+internal readonly record struct PairSource(ulong GameId,ushort Index,nint Address)
+{
+    internal static PairSource From(ActorId actor)=>actor.IsPose
+        ?new(actor.PoseSource.GameId,actor.PoseSource.Index,actor.PoseSource.Address)
+        :new(actor.GameId,actor.Index,actor.Address);
+}
+
+internal sealed class Pairing(IDalamudPluginInterface pi,Vfx vfx,Func<IEnumerable<PairSource>> playerSources)
 {
     private readonly Dictionary<string,(long Size,long Stamp,string? Digest)> seen=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(ActorId,string),bool> verified=new();
-    private readonly HashSet<nint> active=new(),players=new();
+    private readonly HashSet<nint> active=new();
+    private readonly Dictionary<nint,PairSource> players=new(),owners=new();
     private double nextScan;
     private string? service;
     internal string? Service=>service;
     internal int Handled=>active.Count;
-    internal bool HasPeer(nint local)=>local!=0&&players.Count>(players.Contains(local)?1:0);
+    internal bool HasPeer(nint local)=>local!=0&&players.Count>(players.ContainsKey(local)?1:0);
+    internal bool Refreshed{get;private set;}
     internal int Verified=>verified.Count(k=>k.Value);
     internal string Status{get;private set;}="未启用双端显示";
     internal string LastReason{get;private set;}="";
@@ -63,19 +74,19 @@ internal sealed class Pairing(IDalamudPluginInterface pi,Vfx vfx,Func<IEnumerabl
     }
     internal void Reset()
     {
-        nextScan=0;service=null;verified.Clear();active.Clear();players.Clear();seen.Clear();LastReason="";
+        nextScan=0;Refreshed=false;service=null;verified.Clear();active.Clear();players.Clear();owners.Clear();seen.Clear();LastReason="";
         Status="未启用双端显示";
     }
     internal bool Poll(double now)
     {
-        if(now<nextScan)return active.Count>0;
+        Refreshed=now>=nextScan;
+        if(!Refreshed)return players.Count>0;
         nextScan=now+.5;
         active.Clear();players.Clear();verified.Clear();service=null;LastReason="";
         try{
             if(!pi.GetIpcSubscriber<bool>("Penumbra.GetEnabledState").InvokeFunc()){Status="等待 Penumbra";return false;}
             var loaded=pi.InstalledPlugins.Where(t=>t.IsLoaded).Select(t=>t.InternalName).ToHashSet();
-            // Each provider may handle different actors. A plugin still starting
-            // up must not prevent discovery through the other providers.
+            // 0.3.11.2: take the union, even if one provider is still starting.
             bool found=false;
             void Collect(string internalName,string ipc){
                 if(!loaded.Contains(internalName))return;
@@ -93,19 +104,29 @@ internal sealed class Pairing(IDalamudPluginInterface pi,Vfx vfx,Func<IEnumerabl
                 Status=found?"同步接口不可用，请核对同步插件版本":"等待 Lightless、PlayerSync 或 Mare";
                 return false;
             }
-            // IPC may also list a local actor or an object which has just left. Trigger
-            // discovery only for addresses still present as players at this poll.
-            if(active.Count!=0)foreach(var a in playerAddresses())if(active.Contains(a))players.Add(a);
-            if(seen.Count>128)seen.Clear();
+            // A continuously listed pointer may have been recycled. Bind it to
+            // the first observed identity until the services drop the address.
+            foreach(var address in owners.Keys)if(!active.Contains(address))owners.Remove(address);
+            if(active.Count!=0)foreach(var actor in playerSources()){
+                if(actor.Index is 0 or >=200||actor.GameId==0||!active.Contains(actor.Address))continue;
+                if(owners.TryAdd(actor.Address,actor)||owners[actor.Address]==actor)
+                    players[actor.Address]=actor;
+            }
             Status=service+" · 已管理 "+active.Count+" 个对象";
-            return active.Count!=0;
-        }catch(Exception){Status="同步接口不可用，请核对同步插件版本";active.Clear();players.Clear();return false;}
+            return players.Count!=0;
+        }catch(Exception){
+            Status="同步接口不可用，请核对同步插件版本";service=null;active.Clear();players.Clear();return false;
+        }finally{
+            if(active.Count==0)owners.Clear();
+            if(players.Count==0||seen.Count>128)seen.Clear();
+        }
     }
-    internal bool HandledActor(nint address)=>active.Contains(address);
+    internal bool HandledActor(nint address)=>players.ContainsKey(address);
+    internal bool HandledActor(ActorId actor)=>players.TryGetValue(actor.SourceAddress,out var live)&&live==PairSource.From(actor);
     internal bool Permit(Choice c,ActorId actor,Gear gear,bool optedIn)
     {
         var s=c.Project.Spec.MareSignal;
-        if(s==null||!optedIn||!c.Enabled||!active.Contains(actor.Address)||c.Binding!=c.Project.Spec.Equipment)return false;
+        if(s==null||!optedIn||!c.Enabled||actor.IsPose||!HandledActor(actor)||c.Binding!=c.Project.Spec.Equipment)return false;
         if(!c.Binding.Matches(gear)){if(LastReason=="")LastReason="等待配对角色穿戴匹配的装备";return false;}
         var key=(actor,c.Project.Fingerprint);
         if(verified.TryGetValue(key,out bool existing))return existing;
@@ -117,7 +138,7 @@ internal sealed class Pairing(IDalamudPluginInterface pi,Vfx vfx,Func<IEnumerabl
                 bool different=!string.Equals(remote,vfx.DefaultPath(s.GamePath),StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(remote,vfx.PlayerPath(s.GamePath),StringComparison.OrdinalIgnoreCase);
                 if(different){
-                    ok=Proof.Allowed(active.Contains(actor.Address),collection.Item1,optedIn,c.Binding.Matches(gear),s.Sha256,Digest(remote),different);
+                    ok=Proof.Allowed(HandledActor(actor),collection.Item1,optedIn,c.Binding.Matches(gear),s.Sha256,Digest(remote),different);
                     if(!ok)LastReason="装备已匹配，配套光效版本不符或资源尚未到达";
                 }else LastReason="匹配到本机或默认收藏集路径，已忽略";
             }else LastReason="装备已匹配，等待角色收藏集解析配套光效";

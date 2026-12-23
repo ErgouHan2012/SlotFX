@@ -28,7 +28,7 @@ internal sealed partial class PenSession
                 // Include the worker's reservation in the same scene-wide limit as
                 // model textures. Do not re-read the file for each of the five joints.
                 const long reserve=112L*1024*1024;
-                if(bytes+reserve>256L*1024*1024){
+                if(!settings.UnlimitedEffects&&bytes+reserve>DecodeBudget){
                     e.BoneStatus="骨骼光效超出同屏资源预算";e.RetryBones=now+1;
                     return false;
                 }

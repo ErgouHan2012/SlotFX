@@ -2,15 +2,15 @@
 
 # SlotFX · 装备特效 / Equipment Effects
 
-[安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)**
+**[更新日志 / Release notes](CHANGELOG.md)** · [安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.15.0.zip)**
 
-ErgouHan · SlotFX 0.3.11.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
+ErgouHan · SlotFX 0.3.18.1 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
-可直接读取pmp内特效文件，根据pmp内的标签检测到对应装备后播放pmp内特效，支持 Lightless、Mare 和 PlayerSync。
+佩戴装备、切换站姿或做出作品绑定的情感动作，让模型与光效跟随角色。作品可以自带高光、边缘光和流动扫光。
 
-如果你听不懂，简单来说，忘了原生入口和装备槽限制吧，你现在可以在一件装备上加入任意多的avfx和含骨骼动画了。
+**[查看 0.3.18.1 完整更新日志与同步范围](CHANGELOG.md)** · [下载播放器 ZIP](SlotFX-0.3.18.1.zip) · [下载 Studio 0.3.15.0](SlotFX-Studio-0.3.15.0.zip)
 
 ### 安装
 
@@ -23,15 +23,41 @@ ErgouHan · SlotFX 0.3.11.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
 2. 在插件安装器搜索并安装 **SlotFX**。输入 `/slotfx`，勾选「启用 SlotFX」。
 3. 在 Penumbra 导入支持 SlotFX 的 PMP，在自己的收藏集启用并重绘。穿上作者指定的装备，或切到对应站姿。
 
-**眼镜特效**　在「面部配饰」里戴上指定款式和配色。同名头部装备不会触发。要让配对玩家也看见，双方都要更新到 SlotFX 0.3.11.0 或更高版本。
+**眼镜特效**　在「面部配饰」里戴上指定款式和配色。同名头部装备不会触发。
 
-**想让配对玩家看见？** 双方开启 Penumbra、SlotFX 和「同步 VFX」，并允许 Lightless、Mare 或 PlayerSync 同步文件。只有穿戴方需要安装作品。使用 Lightless 时，请双方将 SlotFX 更新到 0.3.11.2 或更高版本。
+### 哪些效果能同步
+
+双方都更新 SlotFX、启用 Penumbra，允许 Lightless Sync（LL）、Mare 或 PlayerSync 配对同步文件，并在 `/slotfx` 开启「同步 VFX」。只有穿戴方需要安装作品，并打开「显示自己的特效」「本人的附加光效」和「自动同步我的作品」。等资源传完再试。
+
+| 操作 | 配对玩家看到的效果 |
+| --- | --- |
+| 在 Penumbra 启用作品，穿戴或幻化指定装备、切换绑定站姿 | 能看到默认动画、模型和已传输的附加光效。 |
+| 在游戏里做作品绑定的表情 | 能看到联动。双方分别根据角色动作播放，时间可能略有差异。 |
+| 作者写入作品的材质、高光、边缘光与扫光 | 可以看到，效果受各自光照与滤镜影响。 |
+| 直接在 SlotFX 导入、试穿染色、脚印、特效栏和模板 | 只在本机生效。 |
+| 手选动画、重播、调整位置、挂点、大小或旋转 | 只在本机生效。对方仍按作品设定和角色动作播放。 |
+| 定格选帧、景深、滤镜、显示开关、接收距离和显示上限 | 只在本机生效。 |
+
+即使没穿戴，Penumbra 中已启用的作品也可能上传资源。暂时不用时，请在 Penumbra 停用该模组。**解除作品与光效上限可能导致游戏崩溃。**
+
+### 拍照和本地管理
+
+- 在集体动作模式下用 `/slotfx photo` 定格本人的模型动画并选帧，用 `/slotfx play` 恢复。原生 AVFX 会继续播放。
+- 使用 AuroraShade 或 ReShade 时，可打开「外部景深使用模型深度」。作者只实测了一款截图软件。遇到严重崩溃请立即停用并反馈。
+- 输入 `/slotfx source` 打开模组目录或管理导入的 PMP。永久删除会清空所选解包目录，原始 PMP 和 Penumbra 的模组保留。
+- 试衣间和特效栏仍在实验中，暂不建议使用。
 
 **合影和剧情**　等装备特效出现后再进 GPose。剧情中默认隐藏特效，想显示就打开 `/slotfx`，取消勾选「过场动画中隐藏特效」。这个开关不影响合影。
 
 ### 作者指南
 
-**[下载 SlotFX Studio 0.3.11.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)** · [安装 .NET 10 桌面运行时（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)
+**[下载 SlotFX Studio 0.3.15.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.15.0.zip)** · [安装 .NET 10 桌面运行时（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)
+
+#### 让作品响应角色表情
+
+在解压后的 `SlotFX-Tools/Examples/Creator/动作与四贴图` 找到 `maps.zip`、`motions.json` 和 `motion.glb`。将三份文件拖入桌面工具的「表情联动」，检查「环游」与「致意」，填入作者名并导出 PMP。启用后穿戴指定装备，站立时用 `/bow` 检查切换。
+
+每件作品最多 15 条表情规则和 16 段动画，含待机。部分动作会随目标、姿势或场景切换时间线，请测试要支持的变体。还可在「编辑材质光效」中试用 14 份材质预设、镜面高光、边缘光和扫光。压缩包只带工具及通用示例。
 
 #### 做一枚戴上就会出现星潮鳐的戒指
 
@@ -79,7 +105,7 @@ ErgouHan · SlotFX 0.3.11.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## English
 
-SlotFX plays animated models and effects when you equip an item or enter an idle pose. Each mod can add up to 12 VFX layers.
+SlotFX plays animated models and effects when you equip an item or enter an idle pose. Authors can bind animations to emotes and add material highlights, rim lights and sweeps. Each work supports up to 12 VFX layers.
 
 ### Install
 
@@ -92,15 +118,41 @@ SlotFX plays animated models and effects when you equip an item or enter an idle
 2. Install **SlotFX** in the plugin installer. Run `/slotfx` and turn on **Enable SlotFX**.
 3. Import a compatible PMP into Penumbra, enable it in your collection and redraw. Equip the specified appearance or switch to the matching idle pose.
 
-**Glasses effects**　Equip the specified style and color in **Facewear**. Head gear with the same name won't trigger the effect. Both players need SlotFX 0.3.11.0 or later to share facewear effects.
+**Glasses effects**　Equip the specified style and color in **Facewear**. Head gear with the same name won't trigger the effect.
 
-To share effects, both players enable Penumbra, SlotFX and **Sync VFX** and allow file sync in Lightless, Mare or PlayerSync. Only the wearer needs the mod. If you use Lightless, both players should update SlotFX to 0.3.11.2 or later.
+### What paired players see
+
+Both players should update SlotFX, enable Penumbra and **Sync VFX**, and allow file transfers in Lightless Sync (LL), Mare or PlayerSync. Only the wearer needs to install the work and enable their own effects, extra VFX and automatic sharing. Wait for transfers to finish.
+
+| Feature | Visibility |
+| --- | --- |
+| Equipment, glamour or idle pose triggers from Penumbra | Paired players see the model, default animation and transferred VFX. |
+| Emotes bound by the author | Both clients follow the character's actions. Timing can differ slightly. |
+| Authored materials, highlights, rim lights and sweeps | Visible after transfer. Local lighting and filters can change the result. |
+| Direct imports, fitting, dyes, footprints, effect rack and templates | Local only. |
+| Manual animation selection, replay, size, position, rotation and attachment adjustments | Local only. Peers still follow the character's actions. |
+| GPose frames, depth of field, filters, visibility, distance and display limits | Local only. |
+
+An enabled Penumbra mod can transfer files even while unequipped. Disable unused mods in Penumbra. **Removing work and VFX limits may crash the game.**
+
+### Photos and local files
+
+- In GPose, use `/slotfx photo` to freeze and scrub your model animations. Resume with `/slotfx play`. Native AVFX keep playing.
+- Model depth is available for external depth of field with AuroraShade or ReShade. The author has tested one capture tool. Disable the feature and report serious crashes.
+- Use `/slotfx source` to open your local folder or manage imports. Permanent deletion clears the selected unpacked folder. The original PMP and Penumbra installation are preserved.
+- The fitting room and effect rack are experimental. We recommend leaving them unused for now.
 
 **Group Pose and cutscenes**　Wait for equipment effects to appear before entering GPose. To show effects in story scenes, open `/slotfx` and uncheck **Hide effects in cutscenes**. This setting leaves GPose unchanged.
 
 ### Creator guide
 
-**[Download Studio 0.3.11.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.11.0.zip)** · [Install .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+**[Download Studio 0.3.15.0](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.15.0.zip)** · [Install .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+
+#### Bind an animation to an emote
+
+Open `SlotFX-Tools/Examples/Creator/动作与四贴图` and drop `maps.zip`, `motions.json` and `motion.glb` into **表情联动** in Studio. Preview both tracks, enter the author name and export a PMP. Equip the matching item and try `/bow` while standing.
+
+Each work supports up to 15 rules and 16 clips including idle. Some emotes use different timelines depending on targets and poses. Test each variation you want to support. **编辑材质光效** lets you try 14 material presets, specular highlights, rim lights and sweeps. The download contains Studio and generic examples only.
 
 #### Make a ring that summons StarRay
 
@@ -144,14 +196,14 @@ Thank you to [0ceal0t](https://github.com/0ceal0t) and everyone who contributed 
 
 Early versions of SlotFX used VFXEditor to create, track, and release native AVFX instances. We later added built-in playback so players could use these effects without installing VFXEditor. SlotFX still supports VFXEditor.
 
-[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.11.2.zip)
+[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.1.zip)
 
 <details>
 <summary>SHA-256</summary>
 
 | File | SHA-256 |
 | --- | --- |
-| `SlotFX-0.3.11.2.zip` | `6efe86a0df67fa5195ad0f566dddb4c6e16dc88aa64f03e88a5ec3455860458c` |
-| `SlotFX-Studio-0.3.11.0.zip` | `cd25d50aa52c008445e663a975d993841051ba94a966cba8d371a7246cbe24be` |
+| `SlotFX-0.3.18.1.zip` | `5b320e5ab69b8592f990eebb97051180b3559c943848d9677917105c202dd5e3` |
+| `SlotFX-Studio-0.3.15.0.zip` | `0fbeeea4467d336d8a5e39732c3750b99677a099284ec68773b0cf662c68fa63` |
 
 </details>

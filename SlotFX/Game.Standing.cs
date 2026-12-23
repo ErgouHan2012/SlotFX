@@ -66,21 +66,17 @@ internal static unsafe partial class Scene
         }
         if(index<0)return state;
         var matrix=Matrix4x4.Identity;
-        if(pose->ModelInSync!=0&&pose->ModelPose.Data!=null&&index<pose->ModelPose.Length){
-            if(!ToMatrix(pose->ModelPose.Data[index],out matrix))return state;
-        }else{
-            var local=pose->LocalPose;
+        if(!SnapshotPose.Open(pose,bones.Length,out var snapshot))return state;
+        int depth=0;
+        while(index>=0){
+            if(++depth>128||!snapshot.Read(index,out var current,out bool local)||!ToMatrix(current,out var m))return state;
+            matrix*=m;
+            if(!local)break;
             var parents=pose->Skeleton->ParentIndices;
-            if(pose->LocalInSync==0||local.Data==null||parents.Data==null||local.Length<bones.Length||
-               parents.Length!=bones.Length)return state;
-            int depth=0;
-            while(index>=0){
-                if(index>=bones.Length||++depth>128||!ToMatrix(local.Data[index],out var m))return state;
-                matrix*=m;
-                int parent=parents.Data[index];
-                if(parent>=index||parent< -1)return state;
-                index=parent;
-            }
+            if(parents.Data==null||parents.Length!=bones.Length)return state;
+            int parent=parents.Data[index];
+            if(parent>=index||parent< -1)return state;
+            index=parent;
         }
         var t=sk->Transform;
         if(!FxMath.TryTrs(t.Scale,t.Rotation,t.Position,out var world))return state;

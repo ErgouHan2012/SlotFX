@@ -164,7 +164,7 @@ internal sealed class Project
             Check(b.Model.EndsWith(".glb",StringComparison.OrdinalIgnoreCase),"模型需要自包含 GLB");
             var data=files.Read(b.Model,96*1024*1024);
             signature.AppendData(SHA256.HashData(data));
-            Rig=Glb.Read(data);
+            Rig=Glb.Read(data,allowFinish:b.Equipment.Slot!=Slot.Standing);
             Clip=Rig.FindClip(b.Animation);
             if(Clip!=null)Check(Clip.Duration<=Seconds+1.01/b.Fps,"动画长度大于作品周期");
         }

@@ -20,7 +20,38 @@ public sealed partial class Plugin
         if(!Scene.CanReadScene)return "结构检查未通过，尚未读取配对角色";
         return $"接收端统计 · 范围内 {r.Seen} 人 · 有临时收藏集 {r.Eligible} 人 · 已见入口 {r.Roots} 件 · 已还原 {pen.Remote} 件";
     }
+    private string BudgetSummary(){
+        var b=playback.Budget();
+        string faces=config.UnlimitedEffects?$"{b.Triangles}":$"{b.Triangles}/{Playback.TriangleBudget}";
+        return T($"装备触发 · 远端播放 {b.PeerPlaying}/{b.PeerCandidates} 人 · 远端 {b.PeerWorks} 件 · 本人 {b.SelfWorks} 件 · 模型 {b.Meshes} · 光效 {b.ActiveLayers} 层 · 预留 {faces} 面",
+            $"Equipment · peers playing {b.PeerPlaying}/{b.PeerCandidates} eligible · peer mods {b.PeerWorks} · self mods {b.SelfWorks} · meshes {b.Meshes} · VFX {b.ActiveLayers} · reserved triangles {faces}")+"\n"+
+            T($"跳过 {b.Skipped} 件 · 数量 {b.InstanceSkips} · 面数 {b.TriangleSkips} · 光效 {b.LayerSkips} · 同槽 {b.SlotClashes} · 仅省略光效 {b.MutedLayers} 层 · 失败 {b.Failed} 件",
+            $"Skipped {b.Skipped} · count {b.InstanceSkips} · triangles {b.TriangleSkips} · layers {b.LayerSkips} · slot {b.SlotClashes} · muted layers {b.MutedLayers} · failed {b.Failed}");
+    }
     private void SceneRows(List<string> rows){
+        rows.Add(config.UnlimitedEffects?T("作品与光效上限已解除 · 关闭上限可能导致游戏崩溃","Mod and VFX limits removed · may crash the game"):
+            T($"上限 {config.MaxInstances} 件 / {config.MaxLayers} 层",$"Limits {config.MaxInstances} mods / {config.MaxLayers} layers"));
+        rows.Add(BudgetSummary());
+        if(config.FilterDepthV2)rows.Add(filterDepth.Diagnostic(english));
+        if(photo.Active){
+            rows.Add($"GPose · hold={photo.Held} clocks={photo.Items.Count} native={photo.Native}");
+            foreach(var t in photo.Items)rows.Add($"  {(ReferenceEquals(t,photo.Selected)?"*":"-")} {t.Frame}/{t.Length} @ {t.Rate} fps · {t.Seconds:0.000} s");
+        }
+        if(meshFrames.Count>0)rows.Add(T($"场景合成 · 收到 {uiPasses} · 提交 {sceneQueue.Submitted} · 回调 {sceneQueue.Callbacks} · 画出 {sceneQueue.Presented}",
+            $"Scene · passes {uiPasses} · submitted {sceneQueue.Submitted} · callbacks {sceneQueue.Callbacks} · presented {sceneQueue.Presented}")+
+            $" · {sceneQueue.State}/{sceneQueue.Last}"+sceneQueue.Target);
+        if(foreignPasses!=0)rows.Add(T($"跳过非主线程界面事件 {foreignPasses}",$"Skipped off-thread UI events {foreignPasses}"));
+        var queue=sceneQueue.Statistics;
+        var expired=queue.ExpiredHud+queue.ExpiredInQueue+queue.ExpiredAtScreen;
+        if(expired!=0||queue.Superseded!=0||queue.Recovered!=0)
+            rows.Add(T($"过期 {expired} 帧 · 被更新画面替换 {queue.Superseded} 帧 · 恢复 {queue.Recovered} 次",
+                $"Expired {expired} · superseded {queue.Superseded} · recovered {queue.Recovered}"));
+        if(meshFrames.Count>0&&sceneQueue.WaitTimes() is {Count:>0} wait)
+            rows.Add(T($"渲染队列等待 · 最近 {wait.Count} 帧 · 中位 {wait.Median:0.00} ms · P95 {wait.P95:0.00} ms",
+                $"Render queue wait · last {wait.Count} frames · median {wait.Median:0.00} ms · P95 {wait.P95:0.00} ms"));
+        if(playback.Running.Count>0&&equippedRoots.Resampled+equippedRoots.Dropped!=0)
+            rows.Add(T($"作品绘制前重采 {equippedRoots.Resampled} · 重挂 {equippedRoots.Moved} · 撤下 {equippedRoots.Dropped}",
+                $"Equipped poses {equippedRoots.Resampled} · reattached {equippedRoots.Moved} · removed {equippedRoots.Dropped}"));
         var flags=$"35/{signals.Event35} 58/{signals.Movie58} 78/{signals.Movie78} UI/{signals.Host}";
         rows.Add(T($"GPose {signals.GPose} · 过场标记 {flags} · 过场隐藏 {config.HideInCutscenes}",
             $"GPose {signals.GPose} · cutscene flags {flags} · hide in cutscenes {config.HideInCutscenes}"));
@@ -42,7 +73,7 @@ public sealed partial class Plugin
             $"普通作品共同周期 {config.PenClock} · 常驻作品 {(config.PenMotionClock?"共同周期":"就绪同起")} · 旧轨迹延后 {config.PenMotionDelay:0.##} 帧 · {(Scene.CanReadScene?pairs.Status:"尚未查询同步服务")}",
             $"站姿扩展 {config.PenStanding} · 当前循环 {pen.LastStand.Number} · 动作槽 {pen.LastStand.Primary}/{pen.LastStand.Overlay} · 人物 {pen.LastStand.Race:D4}",
             Reception(),
-            $"播放 {playback.Running.Count} 件 · 额外光效 {playback.ActiveLayers} 层 · 超出预算 {playback.Skipped} 件 / {playback.Suppressed} 层"
+            $"播放 {playback.Running.Count} 件 · 额外光效 {playback.ActiveLayers} 层"
         };
         SceneRows(rows);
         foreach(var e in pen.Entries){
@@ -51,6 +82,8 @@ public sealed partial class Plugin
             if(e.Header is not {} h)continue;
             var scroll=h.ScrollStarts.Length>0?$" · 滚动材质 {e.Mesh?.Work.Rig?.ScrollMaterials??0}/{h.ScrollStarts.Length}":"";
             rows.Add($"模型贴图路径 {e.Found}/{h.Textures.Length}"+scroll);
+            if(e.Mesh?.Work.Rig is {RimMaterials:>0} lit)rows.Add($"作者边缘光 · {lit.RimMaterials} 组材质");
+            if(e.Mesh?.Work.Rig is {SweepMaterials:>0} swept)rows.Add($"作者流动扫光 · {swept.SweepMaterials} 组材质");
             if(e.Mesh!=null)rows.Add(pen.Inspect(e,playback).Describe());
             if(e.Mesh?.Work.ContinuousMotion==true)rows.Add(MotionStatus(e));
             if(e.Missing!=null)rows.Add("首个缺失项 "+e.Missing);
@@ -110,19 +143,23 @@ public sealed partial class Plugin
             ImGui.PushID((int)e.Slot);
             try{
                 Line(Slots[(int)e.Slot]+"    "+info.Labels.Name);
-                Flag(T("显示此作品","Show this mod"),ref w.Active);
+                Flag(SocketText("显示此作品","顯示此作品","Show this mod"),ref w.Active);
                 if(!w.Active)continue;
-                Flag(T("显示模型","Show model"),ref w.Model);
+                Flag(SocketText("显示模型","顯示模型","Show model"),ref w.Model);
                 var clips=info.Labels.Clips;
                 int clip=(uint)w.Clip<clips.Length?w.Clip:0;
-                if(clips.Length>1&&ImGui.BeginCombo(T("动画","Animation"),clips[clip])){
+                if(p.Rig?.Emotes is {} set){
+                    int prior=w.EmoteMotion;
+                    if(EmotePicker(set,info.Labels.EmoteClips,ref w.EmoteMotion,ref w.EmoteReplay)&&prior!=w.EmoteMotion)Changed();
+                    EmoteStatus(e,info);
+                }else if(clips.Length>1&&ImGui.BeginCombo(SocketText("动画","動畫","Animation"),clips[clip])){
                     try{
                         for(int i=0;i<clips.Length;i++)if(ImGui.Selectable(clips[i]+"##"+i,i==clip)){w.Clip=i;Changed();}
                     }finally{ImGui.EndCombo();}
                 }
-                Section(T("位置与大小","Position and size")+"###transform",()=>Transform(ref w.Size,ref w.X,ref w.Y,ref w.Z));
+                Section(PlacementTitle+"###transform",()=>PenPlacement(e,p,w));
                 if(config.PenLights&&p.Layers.Length>0)
-                    Section(T("光效分层","VFX layers")+"###layers",()=>LayerControls(info.Labels.Layers,ref w.Mute));
+                    Section(SocketText("光效分层","光效分層","VFX layers")+"###layers",()=>LayerControls(info.Labels.Layers,ref w.Mute));
                 if(pen.CanArm(e)){
                     if(pen.IsArmed(e)){
                         if(ImGui.Button(T("本次停止同步星点","Stop for this equip")))pen.Disarm(e);
@@ -149,6 +186,15 @@ public sealed partial class Plugin
     }
     private string Diagnostics(){
         var lines=new List<string>{english?EnglishSummary():PenSummary()};
+        layerTrace.Describe(lines,english,sceneQueue,frameHooks.Status,config.PhotoComposite);
+        lines.Add(sceneQueue.Diagnostic(english));
+        if(config.Footprint.Length!=0)lines.Add(feet.Diagnostics);
+        if(room.HasFrames)lines.Add(room.PoseState(english));
+        if(room.Override)lines.Add(visibility.State(english));
+        if(room.InUse)lines.Add(english
+            ?$"Dressing room · {room.Worn.Count} pieces · {room.Triangles} triangles · VFX {room.Layers} · fallback joints {room.Fallbacks} · missing assets {room.MissingMaterials} · override {room.Override}"
+            :$"试衣间 · {room.Worn.Count} 件 · {room.Triangles} 面 · 光效 {room.Layers} · 替代挂点 {room.Fallbacks} · 缺图 {room.MissingMaterials} · 覆盖 {room.Override}");
+        if(room.InUse)WardrobeDetails(lines);
         if(config.LegacyFolders){
             lines.Add(T("旧版配对匹配 ","Legacy matches ")+pairs.Verified);
             foreach(var p in catalog.Projects){
@@ -162,6 +208,45 @@ public sealed partial class Plugin
             lines.Add(T("详细错误请查看卫月日志","See the Dalamud log for errors"));
         return string.Join(Environment.NewLine,lines);
     }
+    // Diagnostics are shareable. Only use model IDs and bounded counters,
+    // never local file names, option values, directory paths or raw errors.
+    private void WardrobeDetails(List<string> lines){
+        string mode=config.StandaloneWardrobe?T("独立试穿","Standalone"):T("普通试穿","Standard");
+        string skin=room.WornBody?.Skin==null?T("默认","Default"):T("已选","Selected");
+        string rig=string.IsNullOrEmpty(room.WornBody?.Skeleton)?T("默认","Default"):T("已选","Selected");
+        lines.Add(english?$"{mode} · skin {skin} · skeleton {rig} · motion {config.WardrobeMotion} {room.MovingChains}/{room.MotionChains}"
+            :$"{mode} · 皮肤 {skin} · 骨架 {rig} · 衣饰摆动 {config.WardrobeMotion} {room.MovingChains}/{room.MotionChains}");
+        if(room.Worn.Any(p=>p.Model is {LightOnly:false})){
+            int detailed=room.Worn.Where(p=>p.Model is {LightOnly:false})
+                .Sum(p=>p.Rig.Geometry.Count(g=>g.Surface.Gear is {} gear&&(gear.Maps&GearMaps.FabricDetail)!=0));
+            string atlas=detailed==0?T("未使用","unused"):renderer?.FabricReady==true?T("就绪","ready"):T("未加载","unavailable");
+            int reduced=room.Worn.Count(p=>p.Model is {LightOnly:false,QualityBudget:<int.MaxValue});
+            lines.Add(T($"织纹 {atlas} · 场景光 {sceneLight.HasValue} · 反射 {renderer?.HasReflection==true} · 深度 {depthAvailable} · 限制分辨率 {reduced} 件",
+                $"Weave {atlas} · light {sceneLight.HasValue} · reflections {renderer?.HasReflection==true} · depth {depthAvailable} · resolution cap {reduced}"));
+        }
+        int n=0;
+        foreach(var item in room.Worn){
+            string label=$"  {++n}. {Slots[(int)item.Key.Slot]} {item.Key.Number}";
+            if(item.Model is {} model){
+                var tex=item.Rig.Pixels??[];
+                int compressed=tex.Count(p=>p.Blocks!=null);
+                int longest=tex.Select(p=>Math.Max(p.DisplayWidth,p.DisplayHeight)).DefaultIfEmpty(0).Max();
+                var light=model.LightIssue==Wardrobe.EquipmentModel.ConditionalLight?T("原版条件光效暂未播放","Conditional gear VFX unavailable"):
+                    model.LightIssue!=null?(model.Light==null?T("未支持","Unavailable"):T("部分","Partial")):
+                    model.Light!=null?T("就绪","Ready"):T("无","None");
+                string body=model.LightOnly?T("纯光效","VFX only"):english?
+                    $"maps {tex.Length} (BC {compressed}, max {longest}) · missing materials/textures {model.MissingMaterials}/{model.MissingTextures} · companions {item.Piece.Materials.Count} · repairs {model.UsedRepairs?.Count??0}":
+                    $"贴图 {tex.Length}（BC {compressed}，最长边 {longest}）· 缺材质/贴图 {model.MissingMaterials}/{model.MissingTextures} · 配套 {item.Piece.Materials.Count} · 补文件 {model.UsedRepairs?.Count??0}";
+                string material=model.MaterialSet>0?T($" · 材质 {model.MaterialSet} · 显隐 {model.AttributeMask}",$" · material {model.MaterialSet} · visibility {model.AttributeMask}"):"";
+                lines.Add($"{label}{material} · {body} · AVFX {light}");
+            }else if(item.Effect is {} effect){
+                var p=effect.Portable;
+                string supported=p!=null?$"{p.Emitters}/{p.TotalEmitters}":"—";
+                lines.Add(english?$"{label} · SlotFX · layers {effect.Project.Layers.Length} · local emitters {supported}":
+                    $"{label} · SlotFX · 光效 {effect.Project.Layers.Length} 层 · 独立发射器 {supported}");
+            }
+        }
+    }
     private string EnglishSummary(){
         var r=pen.Reception();
         var rows=new List<string>{
@@ -171,7 +256,7 @@ public sealed partial class Plugin
             $"Self models/VFX {config.PenSelf}/{config.PenLights} · auto-sync {config.PenAutoSync} · sync marker {pen.HasEntryVfx} · paired models/VFX {config.PenRemote}/{config.PenRemoteLights}",
             $"Shared loops {config.PenClock} · sync persistent {config.PenMotionClock} · legacy delay {config.PenMotionDelay:0.##} frames · idle props {config.PenStanding} · idle {pen.LastStand.Number} · slots {pen.LastStand.Primary}/{pen.LastStand.Overlay}",
             $"{pairs.Service??"Sync"} · managed {pairs.Handled} · nearby {r.Seen} · temporary collections {r.Eligible} · entries {r.Roots} · decoded {pen.Remote}",
-            $"Running {playback.Running.Count} · VFX {playback.ActiveLayers} · skipped {playback.Skipped} · suppressed {playback.Suppressed}"
+            $"Running {playback.Running.Count} · VFX {playback.ActiveLayers}"
         };
         SceneRows(rows);
         foreach(var e in pen.Entries){
@@ -179,6 +264,8 @@ public sealed partial class Plugin
             rows.Add($"{(e.Self?"Self":"Peer")} {Slots[(int)e.Slot]} {e.Gear} · {route} · model ready {e.Matched} · {e.Header?.Id??"-"} {e.Header?.Fingerprint[..12]??"-"}");
             if(e.Header is not {} h)continue;
             rows.Add($"Model textures {e.Found}/{h.Textures.Length} · scrolling materials {e.Mesh?.Work.Rig?.ScrollMaterials??0}/{h.ScrollStarts.Length}");
+            if(e.Mesh?.Work.Rig is {RimMaterials:>0} lit)rows.Add($"Authored rim light · {lit.RimMaterials} materials");
+            if(e.Mesh?.Work.Rig is {SweepMaterials:>0} swept)rows.Add($"Authored sweep light · {swept.SweepMaterials} materials");
             if(e.Mesh!=null){
                 var a=pen.Inspect(e,playback);
                 rows.Add($"VFX files {a.Files}/{(a.FileCount==0?a.Requested:a.FileCount)} · VFX textures {a.Present}/{a.Maps} · ready {a.Ready}/{a.Requested} · playing {a.Playing}/{a.Requested} · failed {a.Failed} · bone attachments {a.Direct} · waiting {a.Holding} · model only {a.SoloFallback}");
