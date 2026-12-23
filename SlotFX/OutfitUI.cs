@@ -35,8 +35,6 @@ public sealed partial class Plugin
         Divider();
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(T("已穿戴  ","Wearing  ")+room.Worn.Count);
-        ImGui.SameLine(ImGui.GetCursorPosX()+width-7.6f*em);
-        if(ImGui.Button(T("保存套装","Save outfit")+"###goSave",new(7.6f*em,0)))SwitchPanel(true);
         Pane("###worn",Vector2.Zero,()=>{
             int i=0;
             foreach(var loaded in room.Worn){

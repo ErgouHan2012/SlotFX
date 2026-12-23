@@ -2,7 +2,7 @@
   "Author": "ErgouHan",
   "Name": "SlotFX · 装备特效",
   "InternalName": "SlotFX",
-  "AssemblyVersion": "0.3.18.1",
+  "AssemblyVersion": "0.3.18.2",
   "Description": "读取 SlotFX 作品中的模型、动画、材质和附加光效。支持 Penumbra 搭配 LL、Mare 或 PlayerSync 共享装备和表情联动。输入 /slotfx 打开设置，/slotfx photo 调整拍照定格与景深。",
   "Punchline": "穿戴装备、切换站姿或做出绑定的表情，让模型与光效跟随角色。",
   "ApplicableVersion": "any",
@@ -20,5 +20,5 @@
     "Glamourer"
   ],
   "RepoUrl": "https://github.com/ErgouHan2012/SlotFX",
-  "Changelog": "新增表情联动，XMA 的《丑龙》可体验拥抱、甩巴掌、挥手、行礼、飞吻和比心。用 Penumbra 启用作品后，装备或站姿触发的模型、默认动画、作品材质和附加光效可同步。角色做出已绑定的表情，配对玩家也能看到联动。直接导入、试穿染色、本地脚印、特效栏与模板、手选动作、位置大小与挂点调整、定格选帧、景深和显示上限仅在本机生效。双方请更新 SlotFX，打开「同步 VFX」，允许 LL、Mare 或 PlayerSync 同步。即使未穿戴，已启用的作品也可能上传资源，不用时请在 Penumbra 停用。新增拍照定格并改善景深与截图兼容，原生 AVFX 不受定格和选帧影响。作者仅实测一款截图软件，遇到严重崩溃请立即停用并反馈。试衣间和特效栏仍属实验功能，不建议使用。关闭作品与光效上限可能导致游戏崩溃。"
+  "Changelog": "修正部分分辨率设置下场景深度被跳过、角色身后的特效盖住人物的问题。DLSS / 动态分辨率场景未经实测，仅完成离线验证。去掉了脚印和试衣间等实验性功能的入口。保留特效栏和模板。可在「更多 → 模组来源」或输入 /slotfx source 管理本地 PMP。原有作品与 Studio 无需更新。"
 }

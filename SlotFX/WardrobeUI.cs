@@ -8,24 +8,23 @@ namespace SlotFX;
 
 public sealed partial class Plugin
 {
-    private sealed class FittingWindow(Plugin plugin):Window("SlotFX · 试衣间###slotfxWardrobe",ImGuiWindowFlags.NoCollapse)
+    // The source window has no navigation into the experimental editors.
+    private sealed class SourceWindow(Plugin plugin):Window("SlotFX · 模组来源###slotfxSource",ImGuiWindowFlags.NoCollapse)
     {
         public override void PreDraw(){
             plugin.UpdateLanguage();
-            WindowName=plugin.ProductTitle(plugin.ImportText("SlotFX · 试衣间","SlotFX · 試衣間","SlotFX · Dressing room"),"slotfxWardrobe");
+            WindowName=plugin.ProductTitle(plugin.ImportText("SlotFX · 模组来源","SlotFX · 模組來源","SlotFX · Mod source"),"slotfxSource");
             float em=ImGui.GetFontSize();
             var display=ImGui.GetIO().DisplaySize;
-            var max=Vector2.Max(new(420,320),display-new Vector2(16,32));
-            ImGui.SetNextWindowSizeConstraints(Vector2.Min(new(37*em,25*em),max),max);
-            var initial=Vector2.Min(new(49*em,31*em),max);
+            var max=Vector2.Max(new(280,210),display-new Vector2(16,32));
+            ImGui.SetNextWindowSizeConstraints(Vector2.Min(new(25*em,15*em),max),max);
+            var initial=Vector2.Min(new(34*em,17*em),max);
             if(initial.X+60>display.X||initial.Y+60>display.Y)
                 ImGui.SetNextWindowPos(Vector2.Max(new(8,8),(display-initial)*.5f),ImGuiCond.FirstUseEver);
             ImGui.SetNextWindowSize(initial,ImGuiCond.FirstUseEver);
         }
-        public override void Draw()=>plugin.DrawWardrobe();
+        public override void Draw()=>plugin.DrawSource();
     }
-
-    private bool outfitsTab;
     private string filter="",setName="",toast="";
     private double toastUntil;
     private int partSlot=-1,kind,selectedSet=-1;
@@ -37,23 +36,16 @@ public sealed partial class Plugin
     private Task<PieceMenu>? readingMenu;
     private CancellationTokenSource? menuStop;
     private bool otherOptions;
-    private ModIndex? shownIndex;
     private ModPart[] visibleParts=[];
     private bool refilter=true,scrollTop;
 
-    private void OpenWardrobe(){
-        fittingWindow.IsOpen=true;
-        libraryTab=footTab=outfitsTab=false;
+    private void OpenSource(){
+        sourceWindow.IsOpen=true;
+        folderInput=room.LibraryDirectory;
         if(room.Index==ModIndex.Empty)room.Scan();
     }
     private void Message(string value){
         toast=value;toastUntil=clock.Elapsed.TotalSeconds+3;
-    }
-    private void SwitchPanel(bool outfits){
-        footTab=false;libraryTab=false;
-        outfitsTab=outfits;confirmAction="";confirmSet=null;
-        if(outfits&&((uint)selectedSet>=config.Outfits.Count||!AvailableSet(config.Outfits[selectedSet])))
-            selectedSet=config.Outfits.FindIndex(AvailableSet);
     }
     private static bool Accent(string label,Vector2 size,bool on=true){
         if(!on)return ImGui.Button(label,size);
@@ -87,64 +79,10 @@ public sealed partial class Plugin
     private void StartWearing(){
         if(!config.Enabled)SetEnabled(true);
     }
-    private void DrawWardrobe(){
+    private void DrawSource(){
         OmniaReborn.Brand.Title("",english);
         LocalizeMark();
-        float em=ImGui.GetFontSize();
-        if(!ReferenceEquals(room.Index,shownIndex)){
-            shownIndex=room.Index;refilter=true;footQuery=null;footRows=[];
-            if(editPiece!=null){
-                if(shownIndex.Find(editPiece) is {} changed)FocusPart(changed);
-                else{inspecting=null;editPiece=editOrigin=null;CloseMenu();}
-            }
-        }
-        float right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X;
-        if(Accent(ImportText("试穿","試穿","Try on")+"###try",new(5*em,0),!outfitsTab&&!footTab&&!libraryTab))SwitchPanel(false);
-        ImGui.SameLine();
-        if(Accent(ImportText("套装","套裝","Outfits")+"  "+config.Outfits.Count(AvailableSet)+"###outfits",new(7*em,0),outfitsTab&&!footTab&&!libraryTab))SwitchPanel(true);
-        ImGui.SameLine();
-        if(Accent(ImportText("特效脚印","特效腳印","Footprints")+"###footprints",new(6.6f*em,0),footTab&&!libraryTab)){
-            footTab=true;libraryTab=false;footFilter="";
-        }
-        if(right>=36.8f*em)ImGui.SameLine(right-16.5f*em);
-        else if(right>=32*em)ImGui.SameLine();
-        if(ImGui.Button(ImportText("刷新模组","重新整理","Refresh")+"###refreshMods",new((right<36.8f*em?5.5f:7)*em,0)))room.Scan();
-        ImGui.SameLine();
-        if(ImGui.Button((footTab?T("关闭脚印","Remove prints"):T("卸下穿搭","Clear outfit"))+"###clearOutfit",new(-1,0))){
-            if(footTab)SelectFoot(null);else room.ClearOutfit();
-            toast="";
-        }
-        ImGui.Spacing();
-        if(libraryTab){
-            DrawModFolders(em);return;
-        }
-        if(!footTab){
-            ImGui.Checkbox(T("覆盖所选部位的原外观","Hide original gear in selected slots")+"###overrideSlots",ref room.Override);
-            Tip(T("只隐藏试穿部位，其他装备保持原样。","Only hide gear in the slots you are trying on."));
-        }else{
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(T("特效脚印","Footprints")+"  "+room.Index.Footprints.Length);
-        }
-        if(right>=30*em||!english)ImGui.SameLine(right-7.5f*em);
-        if(ImGui.Button(ImportText("模组来源","模組來源","Mod source")+"###source",new(-1,0))){
-            folderInput=room.LibraryDirectory;
-            footTab=false;libraryTab=true;
-        }
-        Divider();
-        if(footTab){DrawFootprints(em);return;}
-        float height=Math.Max(13*em,ImGui.GetContentRegionAvail().Y-ImGui.GetFrameHeightWithSpacing()-8);
-        float width=ImGui.GetContentRegionAvail().X;
-        Pane("###library",new(width*.49f,height),()=>{if(outfitsTab)SavedOutfits(em);else ModPicker(em);});
-        ImGui.SameLine();
-        Pane("###details",new(0,height),()=>{if(outfitsTab)OutfitDetail(em);else PartDetails(em);});
-        ImGui.Spacing();
-        if(room.Loading){
-            if(ImGui.SmallButton(T("取消","Cancel")+"###cancelTry"))room.CancelChange();
-            ImGui.SameLine();
-        }
-        string status=WardrobeStatus();
-        ImGui.TextUnformatted(Fit(status,ImGui.GetContentRegionAvail().X-em));
-        Tip(status);
+        DrawModFolders(ImGui.GetFontSize());
     }
     private string WardrobeStatus(){
         if(room.Scanning)return T("正在读取模组…","Scanning mods…");

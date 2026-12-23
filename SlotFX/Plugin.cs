@@ -8,7 +8,6 @@ using Dalamud.Plugin.Services;
 using SlotFX.Core;
 using SlotFX.Game;
 using SlotFX.Wardrobe;
-using SlotFX.Footprints;
 
 namespace SlotFX;
 
@@ -49,10 +48,9 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly WindowSystem windows=new("SlotFX");
     private readonly SettingsWindow settingsWindow;
     private readonly DressingRoom room;
-    private readonly FootRuntime feet;
     private readonly LayerVisibility visibility;
     private readonly Portraits portraits=new();
-    private readonly FittingWindow fittingWindow;
+    private readonly SourceWindow sourceWindow;
     private readonly EffectsWindow effectsWindow;
     private bool disposed, saved=true, dirty=true, remount=true, restart, mounted, commandRegistered,refreshPen;
     private double saveAt, nextCheck;
@@ -85,14 +83,13 @@ public sealed partial class Plugin : IDalamudPlugin
         equippedRoots=new(pen.PermittedFrame);
         playback=new Playback(pen,Report);
         room=new DressingRoom(pi,data,vfx,pen,config,cancel.Token,Report);
-        feet=new FootRuntime(pi,data,vfx,pen,cancel.Token,Report);
         visibility=new LayerVisibility(scanner,interop,framework,Report,ShownOutfit);
         frameHooks=new FrameStageHooks(scanner,interop,framework,BeforePresent,BeforeDraw2D,BeforeHud,filterDepth.EndPresent);
-        fittingWindow=new FittingWindow(this);
+        sourceWindow=new SourceWindow(this);
         effectsWindow=new EffectsWindow(this);
         try{
             windows.AddWindow(settingsWindow);
-            windows.AddWindow(fittingWindow);
+            windows.AddWindow(sourceWindow);
             windows.AddWindow(effectsWindow);
             commandInfo=new CommandInfo(OnCommand);
             UpdateLanguage();
@@ -122,11 +119,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 case "reload":Scan();break;
                 case "restart":restart=true;break;
                 case "more":photoPage=false;advanced=true;settingsWindow.IsOpen=true;break;
-                case "wardrobe":case "try":case "试衣间":OpenWardrobe();break;
                 case "fx":case "特效栏":OpenEffects();break;
-                case "footprints":case "脚印":OpenWardrobe();footTab=true;footFilter="";break;
-                case "source":case "来源":OpenWardrobe();libraryTab=true;folderInput=room.LibraryDirectory;break;
-                case "clear":room.Clear();SelectFoot(null);break;
+                case "source":case "来源":case "來源":OpenSource();break;
+                case "clear":room.Clear();ClearLegacyFootprint();break;
                 default:settingsWindow.Toggle();advanced=photoPage=false;break;
             }
         }
@@ -169,7 +164,6 @@ public sealed partial class Plugin : IDalamudPlugin
         equippedRoots.Clear();
         DropOldScene();
         meshFrames.Clear();
-        feet.Reset();
         if(room.InUse)room.Pause(PlayerId(),clock.Elapsed.TotalSeconds,transient);
         playback.Clear();
         pen.Reset();
@@ -241,13 +235,8 @@ public sealed partial class Plugin : IDalamudPlugin
         condition[ConditionFlag.WatchingCutscene],condition[ConditionFlag.WatchingCutscene78],pi.UiBuilder.CutsceneActive);
     private void Advance(){
         double now=clock.Elapsed.TotalSeconds;
-        feet.Poll(now);
         PollImport();
         if(room.ProfileChanged){room.ProfileChanged=false;saved=false;saveAt=now+.35;}
-        if(config.Enabled&&config.Footprint.Length>0&&room.Index==ModIndex.Empty&&!room.Scanning&&now>=retryIndex){
-            retryIndex=now+8;
-            room.Scan();
-        }
         if(!saved&&now>=saveAt)Save();
         if(portraits.Working&&portraits.Finish(config.Outfits)){saved=false;saveAt=now+.4;}
         if(room.InUse)room.Poll(PlayerId(),now);
@@ -263,7 +252,7 @@ public sealed partial class Plugin : IDalamudPlugin
         localState=Scene.Status.Inactive;self=default;localRoot=default;verifiedLocalPose=false;
         meshFrames.Clear();
         signals=default;
-        if(!config.Enabled&&!settingsWindow.IsOpen&&!fittingWindow.IsOpen){
+        if(!config.Enabled&&!settingsWindow.IsOpen&&!sourceWindow.IsOpen){
             if(mounted)Stop();
             mode=PlaybackScene.World;
             activity="已停用";return;
@@ -318,7 +307,7 @@ public sealed partial class Plugin : IDalamudPlugin
         verifiedLocalPose=mode==PlaybackScene.GPose&&subject is ICharacter&&player!=null&&self.IsPose&&
             self.PoseSource.Address==player.Address&&self.PoseSource.GameId==player.GameObjectId&&
             player.ObjectIndex==0&&self.Index==subject.ObjectIndex&&self.Address==subject.Address&&LayerVisibility.Local(self);
-        if((fittingWindow.IsOpen||effectsWindow.IsOpen)&&localState==Scene.Status.Ready)room.ObserveBody(self);
+        if(effectsWindow.IsOpen&&localState==Scene.Status.Ready)room.ObserveBody(self);
         if(!config.Enabled){
             if(mounted)Stop();
             activity="已停用 · "+activity;return;
@@ -335,8 +324,8 @@ public sealed partial class Plugin : IDalamudPlugin
             nextCheck=now+1;
             if(!vfx.CheckAvailable())dirty=remount=true;
         }
-        if(restart){photo.Reset();playback.Clear();feet.Reset();if(room.InUse)room.Pause(PlayerId(),now,true);restart=false;}
-        if(refreshPen){playback.Clear();feet.Reset();pen.Reset();refreshPen=false;}
+        if(restart){photo.Reset();playback.Clear();if(room.InUse)room.Pause(PlayerId(),now,true);restart=false;}
+        if(refreshPen){playback.Clear();pen.Reset();refreshPen=false;}
         if(dirty)Prepare();
         if(!preview && settingsWindow.IsOpen && advanced && (uint)selected<catalog.Projects.Length && (now>=nextSenderCheck||senderProject!=catalog.Projects[selected])){
             nextSenderCheck=now+1;
@@ -359,14 +348,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 else room.Pause(PlayerId(),now,!graphicsFailed);
             }catch(Exception ex){room.Fault(PlayerId(),now,ex);}
         }
-        // Footprints have their own selection. The master switch and scene
-        // checks above still apply, as does the shared remaining layer budget.
-        feet.Begin(self,config.Footprint,room.Index,localVisible&&!preview&&!graphicsFailed,now,config.StandaloneWardrobe);
-        if(feet.RefreshRequested&&!room.Scanning&&now>=retryIndex){
-            retryIndex=now+4;
-            room.Scan();
-        }
-        pen.WardrobeLights|=!config.StandaloneWardrobe&&feet.NeedsPlayer;
         pen.Begin(now,self,mode);
         if(localVisible){
             pen.Observe(playback,self,selfGear,localRoot,true,preview?default:pen.ReadStand(self,player.Position,localRoot,true),selfHands);
@@ -433,8 +414,7 @@ public sealed partial class Plugin : IDalamudPlugin
         playback.End(now,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()*.001,timeline);
         photo.End();
         if(equippedRoots.Collect(playback,objects,meshFrames))DropOldScene();
-        feet.Frame(condition,now,meshFrames,Math.Max(0,config.LayerLimit-room.Layers-playback.ActiveLayers));
-        if(room.HasFrames||feet.State==FootState.Ready)activity="试衣间";
+        if(room.HasFrames)activity="特效栏";
         else if(playback.Running.Count==0&&pen.Entries.Any())activity=pen.Entries.First().Status;
         else if(playback.Running.Count==0)activity=config.PenSelf?"等待 Penumbra 装备作品":"等待匹配的装备外观";
         else activity="正在播放";
@@ -462,7 +442,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if(disposed)return;
             disposed=true;cancel.Cancel();CloseMenu();portraits.Cancel();
             windows.RemoveAllWindows();
-            try{feet.Dispose();if(room.InUse)room.Shutdown(PlayerId(),clock.Elapsed.TotalSeconds);Stop();Save();}
+            try{if(room.InUse)room.Shutdown(PlayerId(),clock.Elapsed.TotalSeconds);Stop();Save();}
             finally{
                 visibility.Dispose();pen.Dispose();ReleaseDevice();sceneQueue.Dispose();cancel.Dispose();
             }

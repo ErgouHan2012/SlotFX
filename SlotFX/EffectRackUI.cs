@@ -68,7 +68,7 @@ public sealed partial class Plugin
         if(ImGui.Button(T("刷新","Scan")+"###rackRefresh",new(4.1f*em,0)))room.Scan();
         ImGui.SameLine();
         if(ImGui.Button(ImportText("模组来源","模組來源","Mod source")+"###rackSource",new(-1,0))){
-            OpenWardrobe();libraryTab=true;folderInput=room.LibraryDirectory;
+            OpenSource();
         }
         Divider();
         float height=Math.Max(10*em,ImGui.GetContentRegionAvail().Y-ImGui.GetFrameHeightWithSpacing()-5);
@@ -174,7 +174,7 @@ public sealed partial class Plugin
     }
     private void RackLibrary(float em){
         if(rackPart==null||rackChoice==null){
-            Line(T("特效栏接受 SlotFX 作品。脚印和原版装备继续在试衣间选择。","Use SlotFX works here. Choose footprints and game gear in the dressing room."));
+            Line(ImportText("在「模组来源」中导入 SlotFX 作品。","在「模組來源」中匯入 SlotFX 作品。","Import SlotFX works under Mod source."));
             return;
         }
         var part=rackPart;
@@ -364,7 +364,7 @@ public sealed partial class Plugin
         }
         ImGui.Spacing();
         Line(item.Single?T("选中同一作品时会替换它的样式，否则恢复原条目。","Applies to the selected copy of the same work, or restores its saved entry."):
-            T("整组载入成功后替换特效栏。保留试衣间和脚印。","Replaces the effects panel after loading. Keeps gear and footprints."));
+            T("整组载入成功后替换特效栏。","Replaces the effects panel once the entire set has loaded."));
         if(Accent(T("应用模板","Apply template")+"###rackApply",new(-1,0))){
             StartWearing();room.ApplyTemplate(item,rackFocus);deleteTemplate=default;
             rackTab=RackTab.Current;

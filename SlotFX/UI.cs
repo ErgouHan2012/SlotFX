@@ -43,8 +43,8 @@ public sealed partial class Plugin
     }
     private void UpdateLanguage(){
         english=config.InEnglish(pi.UiLanguage);
-        commandInfo.HelpMessage=T("装备特效设置。on 开启，off 停止，restart 重播，more 更多，fx 特效栏，photo 拍照，freeze 定格，play 继续，frame 99 选帧。",
-            "Equipment effects. Use on, off, restart, more, fx or photo. In GPose use freeze, play, frame 99 or time 3.3.");
+        commandInfo.HelpMessage=T("装备特效设置。on 开启，off 停止，restart 重播，more 更多，source 模组来源，fx 特效栏，photo 拍照，freeze 定格，play 继续，frame 99 选帧。",
+            "Equipment effects. Use on, off, restart, more, source, fx or photo. In GPose use freeze, play, frame 99 or time 3.3.");
     }
     private void LanguageButton(){
         if(!ImGui.Button(english?"中文###language":"English###language",new Vector2(ImGui.GetFontSize()*5.4f,0)))return;
@@ -74,7 +74,7 @@ public sealed partial class Plugin
     }
     private string BriefStatus(){
         if(!config.Enabled)return T("已停用","Off");
-        if(room.HasFrames)return room.Rack.Count>0?T("特效播放中","Effects active"):T("试衣中","Trying on");
+        if(room.HasFrames)return T("特效播放中","Effects active");
         if(!Scene.CanReadScene)return T("需要更新插件","Update required");
         if(mode==PlaybackScene.Cutscene&&activity=="过场期间已暂停")
             return T("过场中已隐藏","Hidden in cutscenes");
@@ -86,7 +86,6 @@ public sealed partial class Plugin
         if(localState!=Scene.Status.Ready)return T("已暂停","Paused");
         if(graphicsFailed)return T("模型已暂停","Models paused");
         if(playback.Running.Count!=0)return T("正在播放","Playing");
-        if(feet.State==Footprints.FootState.Ready&&Footprints.FootDetector.Available)return T("脚印已启用","Footprints on");
         if((config.PenSelf||config.PenRemote)&&!pen.Connected)return T("等待 Penumbra","Waiting for Penumbra");
         return T("等待装备或站姿","Ready");
     }
@@ -155,7 +154,7 @@ public sealed partial class Plugin
         Section(T("旧版作品","Legacy mods")+"###legacy",LegacyPage);
         PhotoButton();
         float half=(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)*.5f;
-        if(ImGui.Button(T("试衣间","Dressing room")+"###dressingRoom",new Vector2(half,0)))OpenWardrobe();
+        if(ImGui.Button(ImportText("模组来源","模組來源","Mod source")+"###modSource",new Vector2(half,0)))OpenSource();
         ImGui.SameLine();
         if(Accent(T("特效栏与模板","Effects & templates")+"###fx",new(-1,0)))OpenEffects();
         Divider();

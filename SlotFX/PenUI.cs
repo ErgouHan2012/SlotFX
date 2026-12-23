@@ -188,12 +188,11 @@ public sealed partial class Plugin
         var lines=new List<string>{english?EnglishSummary():PenSummary()};
         layerTrace.Describe(lines,english,sceneQueue,frameHooks.Status,config.PhotoComposite);
         lines.Add(sceneQueue.Diagnostic(english));
-        if(config.Footprint.Length!=0)lines.Add(feet.Diagnostics);
         if(room.HasFrames)lines.Add(room.PoseState(english));
         if(room.Override)lines.Add(visibility.State(english));
         if(room.InUse)lines.Add(english
-            ?$"Dressing room · {room.Worn.Count} pieces · {room.Triangles} triangles · VFX {room.Layers} · fallback joints {room.Fallbacks} · missing assets {room.MissingMaterials} · override {room.Override}"
-            :$"试衣间 · {room.Worn.Count} 件 · {room.Triangles} 面 · 光效 {room.Layers} · 替代挂点 {room.Fallbacks} · 缺图 {room.MissingMaterials} · 覆盖 {room.Override}");
+            ?$"Effects panel · {room.Rack.Count} works · {room.Triangles} triangles · VFX {room.Layers} · fallback joints {room.Fallbacks} · missing assets {room.MissingMaterials}"
+            :$"特效栏 · {room.Rack.Count} 件 · {room.Triangles} 面 · 光效 {room.Layers} · 替代挂点 {room.Fallbacks} · 缺图 {room.MissingMaterials}");
         if(room.InUse)WardrobeDetails(lines);
         if(config.LegacyFolders){
             lines.Add(T("旧版配对匹配 ","Legacy matches ")+pairs.Verified);
@@ -211,11 +210,7 @@ public sealed partial class Plugin
     // Diagnostics are shareable. Only use model IDs and bounded counters,
     // never local file names, option values, directory paths or raw errors.
     private void WardrobeDetails(List<string> lines){
-        string mode=config.StandaloneWardrobe?T("独立试穿","Standalone"):T("普通试穿","Standard");
-        string skin=room.WornBody?.Skin==null?T("默认","Default"):T("已选","Selected");
-        string rig=string.IsNullOrEmpty(room.WornBody?.Skeleton)?T("默认","Default"):T("已选","Selected");
-        lines.Add(english?$"{mode} · skin {skin} · skeleton {rig} · motion {config.WardrobeMotion} {room.MovingChains}/{room.MotionChains}"
-            :$"{mode} · 皮肤 {skin} · 骨架 {rig} · 衣饰摆动 {config.WardrobeMotion} {room.MovingChains}/{room.MotionChains}");
+        lines.Add(config.StandaloneWardrobe?T("仅本地来源","Local sources only"):T("常规模组来源","Standard sources"));
         if(room.Worn.Any(p=>p.Model is {LightOnly:false})){
             int detailed=room.Worn.Where(p=>p.Model is {LightOnly:false})
                 .Sum(p=>p.Rig.Geometry.Count(g=>g.Surface.Gear is {} gear&&(gear.Maps&GearMaps.FabricDetail)!=0));
