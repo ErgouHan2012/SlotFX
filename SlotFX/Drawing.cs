@@ -210,7 +210,6 @@ public sealed partial class Plugin
         DropOldScene();layerWatch.Reset(sceneQueue.Presented);compatibilityCamera=default;
         images?.Dispose();images=null;
         room.DeviceLost();
-        feet.DeviceLost();
         foreach(var entry in pen.Entries)entry.Uploaded=false;
         foreach(var sample in pen.PreparedSockets())sample.Uploaded=false;
         renderer?.Dispose();renderer=null;
@@ -233,7 +232,6 @@ public sealed partial class Plugin
             visibleRigs.Clear();
             foreach(var frame in meshFrames)visibleRigs.Add(frame.Rig);
             room.Keep(visibleRigs);
-            feet.Keep(visibleRigs);
             foreach(var e in pen.Entries)if(e.Bones is {} b&&e.Mesh?.Work.Rig is {} rig){
                 visibleRigs.Add(b.Rig);visibleRigs.Add(rig);
             }
@@ -243,7 +241,7 @@ public sealed partial class Plugin
             visibleRigs.Clear();
         }
         bool prepareRoom=mounted&&localState==Scene.Status.Ready&&room.HasRigs;
-        if(graphicsFailed||!config.Enabled||meshFrames.Count==0&&!prepareRoom&&!feet.HasPrints&&!pen.Entries.Any(e=>e.Bones!=null)&&!pen.PreparedSockets().Any())return;
+        if(graphicsFailed||!config.Enabled||meshFrames.Count==0&&!prepareRoom&&!pen.Entries.Any(e=>e.Bones!=null)&&!pen.PreparedSockets().Any())return;
         var source=pi.UiBuilder.DeviceHandle;
         if(source==0){graphics="未找到图形设备";return;}
         if(source!=sourceDevice)ReleaseDevice();
@@ -271,7 +269,6 @@ public sealed partial class Plugin
             room.PrepareTextures(images!);
             renderer.PrepareFabric(room.Fabric);
         }
-        if(feet.HasPrints)feet.Prepare(images!);
         if(meshFrames.Count==0)return;
         bool hidden=gui.GameUiHidden;
         if(!hidden||!hiddenMode||drawRoute!=LayerRoute.Overlay||recordedFrame){
@@ -327,16 +324,16 @@ public sealed partial class Plugin
             }
             if(gui.GameUiHidden)return;
             try{
-                using var theme=new OmniaReborn.Brand.Scope(settingsWindow.IsOpen || fittingWindow.IsOpen || effectsWindow.IsOpen);
+                using var theme=new OmniaReborn.Brand.Scope(settingsWindow.IsOpen || sourceWindow.IsOpen || effectsWindow.IsOpen);
                 windows.Draw();
                 if(picker!=null){
-                    if(fittingWindow.IsOpen&&libraryTab)picker.Draw();
+                    if(sourceWindow.IsOpen)picker.Draw();
                     else{picker.Reset();picker=null;}
                 }
             }
             catch(Exception e){
                 settingsWindow.IsOpen=false;
-                fittingWindow.IsOpen=false;
+                sourceWindow.IsOpen=false;
                 effectsWindow.IsOpen=false;
                 Report("设置窗口已关闭 · "+e.GetBaseException().Message);
                 log.Error(e,"SlotFX UI failed");

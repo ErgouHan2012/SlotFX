@@ -92,7 +92,13 @@ public sealed partial class Plugin
             Tip(mod.Folder);
         }
         if(used.Length!=0)Line(used);
-        else if(room.ImportMounts(mod.Id)>0)Line(ImportText("停用会卸下特效栏中的该包副本。","停用會卸下特效欄中的此套件副本。",
+        if(!ImportsBusy&&SavedReference(mod.Id)&&!LiveReference(mod.Id)){
+            if(ImGui.SmallButton(ImportText("解除旧版关联","解除舊版關聯","Unlink previous setting")+"###unlinkSaved"+i))
+                UnlinkSavedReference(mod);
+            Tip(ImportText("仅清除此副本的旧版选择，保留文件和模板。","只清除此副本的舊版選擇，保留檔案和範本。",
+                "Clears the previous selection for this copy. Keeps files and templates."));
+        }
+        else if(used.Length==0&&room.ImportMounts(mod.Id)>0)Line(ImportText("停用会卸下特效栏中的该包副本。","停用會卸下特效欄中的此套件副本。",
             "Disabling also removes this package from the effects panel."));
     }
 

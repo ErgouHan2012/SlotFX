@@ -32,19 +32,27 @@ public sealed partial class Plugin
         ?ImportText("正在卸下本地副本…","正在卸下本機副本…","Removing local copies…")
         :ImportText("正在删除本地文件…","正在刪除本機檔案…","Deleting local files…");
 
+    private bool SavedReference(string id)=>
+        config.WardrobeSkin==id||config.WardrobeSkeleton==id||LegacyFootprint(id);
+    private bool LiveReference(string id)=>
+        room.WornBody?.Skin?.Source==id||room.WornBody?.Skeleton==id||
+        room.Worn.Any(item=>item.Piece.Source==id||item.Piece.Materials.Any(x=>x.Source==id));
+
     private string ImportUse(string id){
-        if(config.WardrobeSkin==id||room.WornBody?.Skin?.Source==id)
-            return ImportText("请先切换皮肤。","請先切換皮膚。","Change the selected skin first.");
-        if(config.WardrobeSkeleton==id||room.WornBody?.Skeleton==id)
-            return ImportText("请先切换身体骨架。","請先切換身體骨架。","Change the selected skeleton first.");
-        if(config.Footprint==id||config.Footprint.StartsWith(id+"|",StringComparison.Ordinal))
-            return ImportText("请先关闭该脚印。","請先關閉該腳印。","Remove these footprints first.");
-        foreach(var item in room.Worn){
-            if(item.Piece.Source==id||item.Piece.Materials.Any(x=>x.Source==id))
-                return ImportText("请先在试衣间取下穿搭或关联材质。","請先在試衣間取下穿搭或關聯材質。",
-                    "Remove the outfit or linked material in the dressing room first.");
-        }
-        return "";
+        if(LiveReference(id))
+            return ImportText("请先卸下使用此模组的作品。","請先卸下使用此模組的作品。","Remove the works using this mod first.");
+        return SavedReference(id)?ImportText("旧版设置引用了此副本。","舊版設定引用了此副本。","Linked to a previous setting."):"";
+    }
+    // Never require a retired editor to release a saved selection. The
+    // separate delete confirmation and all live ownership checks still apply.
+    private void UnlinkSavedReference(LocalMod mod){
+        string id=mod.Id;
+        if(ImportsBusy||LiveReference(id)||!SavedReference(id)||
+           !room.Index.Imports.Any(x=>ReferenceEquals(x,mod)))return;
+        if(config.WardrobeSkin==id){config.WardrobeSkin="";config.WardrobePalette=null;}
+        if(config.WardrobeSkeleton==id)config.WardrobeSkeleton="";
+        if(LegacyFootprint(id))config.Footprint="";
+        SaveImportSettings();
     }
     private bool ImportAvailable(LocalMod mod)=>!ImportsBusy&&ImportUse(mod.Id)==""&&
         room.Index.Imports.Any(x=>ReferenceEquals(x,mod));
