@@ -17,7 +17,10 @@ internal struct Vertex
     internal JointSet Joints, ExtraJoints;
     internal Vector4 Weights, ExtraWeights;
     internal Vector2 ScrollUV;
-    internal const int Stride=104;
+    // The game MDL tangent basis is stored as four UNORM bytes. This is
+    // GPU memory only. The portable SlotFX vertex format is independent.
+    internal uint PackedBitangent;
+    internal const int Stride=108;
 }
 
 internal enum AlphaMode { Opaque, Mask, Blend }
@@ -29,8 +32,55 @@ internal sealed record ScrollMap(int Image,Vector2 Scale,Vector2 Speed)
     // Bound the offset before converting from the (unwrapped) double clock to float.
     internal Vector4 Sample(double seconds)=>new(Scale,(float)(seconds*Speed.X%1d),(float)(seconds*Speed.Y%1d));
 }
+// Shares the author slot with RimLight. Width is full UV coverage in percent.
+// The high bit distinguishes a sweep from a rim whose tag alone was changed.
+internal readonly record struct UvSweep(byte R,byte G,byte B,byte Strength,byte Direction,byte Width,byte Period)
+{
+    internal const byte Tag=0xB2, WidthFlag=0x80;
+    internal bool Valid=>Strength is >=1 and <=200&&Direction<180&&Width is >=2 and <=100&&Period is >=5 and <=200;
+    internal static UvSweep Read(ReadOnlySpan<byte> record){
+        if(record.Length!=RimLight.Size||record[0]!=Tag||(record[6]&WidthFlag)==0)return default;
+        var s=new UvSweep(record[1],record[2],record[3],record[4],record[5],(byte)(record[6]&0x7F),record[7]);
+        return s.Valid?s:default;
+    }
+    internal static UvSweep FromAtlas(byte[] data,int first){
+        if((uint)first>=RimLight.Slots)return default;
+        int offset=RigAtlas.Start+(RigAtlas.Rows-1)*PenFormat.SkinWidth*4+RimLight.Offset+first*RimLight.Size;
+        return offset+RimLight.Size<=data.Length?Read(data.AsSpan(offset,RimLight.Size)):default;
+    }
+    internal (Vector4 Color,Vector4 Motion) Parameters(double seconds){
+        if(!Valid)return default;
+        // Use the same sRGB conversion and steady linear gain as a non-pulsing rim.
+        var color=new RimLight(R,G,B,Strength,10,0,Period).Parameters(0);
+        color.W=Width*.005f;
+        double length=Period/10d;
+        double phase=double.IsFinite(seconds)?seconds%length/length:0;
+        var (sin,cos)=double.SinCosPi(Direction/90d);
+        return (color,new((float)cos,(float)sin,(float)(phase<0?phase+1:phase),0));
+    }
+    // Test the baked, indexed coordinates. Missing UVs decode to zero. Never
+    // treat an unused vertex or a collinear strip as a valid material mapping.
+    internal static bool HasUv(Rig rig,int start,int end){
+        for(int i=start;i<end;i++){
+            var g=rig.Geometry[rig.Parts[i].Geometry];
+            var t=g.Triangles;var v=g.Vertices;
+            for(int j=0;j+2<t.Length;j+=3){
+                var a=v[t[j]].UV;
+                var b=v[t[j+1]].UV-a;var c=v[t[j+2]].UV-a;
+                if(MathF.Abs(b.X*c.Y-b.Y*c.X)>1e-12f)return true;
+            }
+        }
+        return false;
+    }
+}
 internal sealed record Surface(Vector4 Tint, Vector3 Light, int Image, AlphaMode Alpha, float Cutoff, bool DoubleSided, bool Unlit, ScrollMap? Scroll=null)
 {
+    internal RimLight Rim {get;init;}
+    internal UvSweep Sweep {get;init;}
+    internal Finish Finish {get;init;}
+    internal GearSurface? Gear {get;init;}
+    internal bool FloorDecal {get;init;}
+    internal FinishMaps Maps {get;init;}
     internal static readonly Surface Plain = new(Vector4.One, Vector3.Zero, -1, AlphaMode.Opaque, .5f, false, false);
 }
 
@@ -75,7 +125,15 @@ internal sealed record Clip(string Name, float Duration, Curve[] Curves)
 {
     internal BoneFrames? Frames {get;init;}
 }
-internal readonly record struct RawPixels(int Width,int Height,ReadOnlyMemory<byte> Bgra);
+internal readonly record struct RawPixels(int Width,int Height,ReadOnlyMemory<byte> Bgra,ReadOnlyMemory<byte> Mips=default)
+{
+    // Packed pyramids include the first level. Bgra is a view into that storage.
+    internal BlockPyramid? Blocks {get;init;}
+    internal int StoredBytes=>(Mips.IsEmpty?Bgra.Length:Mips.Length)+(Blocks?.Data.Length??0);
+    internal int UploadBytes=>Blocks?.Data.Length??(Mips.IsEmpty?Bgra.Length:Mips.Length);
+    internal int DisplayWidth=>Blocks?.Width??Width;
+    internal int DisplayHeight=>Blocks?.Height??Height;
+}
 internal sealed class BoneFrames(int fps,int stride,Matrix4x4[] matrices)
 {
     internal long Bytes=>matrices.LongLength*64;
@@ -93,11 +151,40 @@ internal sealed record Rig(Node[] Nodes, int[] Order, Skin[] Skins, Geometry[] G
 {
     internal const int MaxJoints = 512;
     internal RawPixels[]? Pixels {get;init;}
+    internal string[] FinishNotes {get;init;}=[];
+    // In-memory provenance only. Unpacked GLBs, equipment and particle rigs have none.
+    internal string? PenFingerprint {get;init;}
+    // Immutable author data. Playback cursors belong to individual instances.
+    internal EmoteSet? Emotes {get;init;}
     // The atlas addresses each run by its first draw. A repeated material
     // separated by another draw has a distinct start even with shared pixels.
     internal bool StartsMaterial(int i)=>i==0||Geometry[Parts[i].Geometry].Surface!=Geometry[Parts[i-1].Geometry].Surface;
     internal int ScrollMaterials=>Enumerable.Range(0,Parts.Length).Count(i=>
         Geometry[Parts[i].Geometry].Surface.Scroll!=null&&StartsMaterial(i));
+    internal int SweepMaterials {
+        get {
+            int total=0;
+            for(int i=0;i<Parts.Length;i++)
+                if(Geometry[Parts[i].Geometry].Surface.Sweep.Valid&&StartsMaterial(i))total++;
+            return total;
+        }
+    }
+    internal int RimMaterials {
+        get {
+            int total=0;
+            for(int i=0;i<Parts.Length;i++)
+                if(Geometry[Parts[i].Geometry].Surface.Rim.Valid&&StartsMaterial(i))total++;
+            return total;
+        }
+    }
+    internal int FinishMaterials {
+        get {
+            int total=0;
+            for(int i=0;i<Parts.Length;i++)
+                if(Geometry[Parts[i].Geometry].Surface.Finish.Valid&&StartsMaterial(i))total++;
+            return total;
+        }
+    }
     internal bool HasBlending {get;} = Geometry.Any(g=>g.Surface.Alpha==AlphaMode.Blend);
     internal int TriangleCount {get;} = Parts.Sum(p => Geometry[p.Geometry].Triangles.Length / 3);
     internal Clip? FindClip(string? name)
