@@ -27,7 +27,7 @@ internal sealed unsafe class NativeFilterDepth:IFilterDepthApi
 {
     internal const string FileName="SlotFX.Depth.dll";
     internal const int ExpectedVersion=2;
-    internal const string Digest="60B86B89C9A81A00D963C6C82196B6EA6F94FEAED3F97E0FC6F241CD7E7BA112";
+    internal const string Digest="3F1AEF43CD02E46828E47B0F075D73B4667E31EC89832CA095894D4033BCF9A2";
     private nint module;
     private readonly delegate* unmanaged[Cdecl]<int> init;
     private readonly delegate* unmanaged[Cdecl]<nint,nint,int,nint,ulong,int> submit;
@@ -89,18 +89,23 @@ internal sealed unsafe class FilterDepth:IDisposable
     private ID3D11ShaderResourceView* surface;
     private ID3D11ShaderResourceView* layer;
     private bool reverse;
-    private long dropped,expired;
+    private long dropped,expired,retryAt;
     private int lastDrop;
     internal long Expired{get{lock(sync)return expired;}}
     private FilterDepthStatus last;
     internal FilterDepth(Func<string,IFilterDepthApi>? factory=null)=>open=factory??(path=>new NativeFilterDepth(path));
-    internal bool Capture{get{lock(sync)return enabled&&!closed&&api!=null&&(!attempted||registered);}}
+    // A host can appear after the first Present. Back off between discovery
+    // attempts without rendering an unused depth pair on every frame. Never
+    // retry a rejected registration, loader mismatch or fault automatically.
+    private bool CanCapture=>enabled&&!closed&&api!=null&&error==0&&
+        (!attempted||registered||(retryAt!=0&&Stopwatch.GetTimestamp()>=retryAt));
+    internal bool Capture{get{lock(sync)return CanCapture;}}
     internal bool Pending{get{lock(sync)return ready!=null;}}
     internal void Configure(bool use,string folder){
         lock(sync){
             if(closed||enabled==use)return;
             if(!use){Stop();return;}
-            enabled=true;error=lastDrop=0;attempted=false;last=default;badSurface=false;
+            enabled=true;error=lastDrop=0;attempted=false;retryAt=0;last=default;badSurface=false;
             try{api??=open(folder);}
             catch(FileNotFoundException){error=30;}
             catch(InvalidDataException){error=31;}
@@ -110,13 +115,13 @@ internal sealed unsafe class FilterDepth:IDisposable
     internal void Attach(SceneBatch batch,SceneSurface target,long id,bool unavailable=false){
         lock(sync){
             badSurface=unavailable;
-            if(!enabled||closed||unavailable||api==null||attempted&&!registered||!target.Known||id<=0)return;
+            if(!CanCapture||unavailable||!target.Known||id<=0)return;
             batch.Receiver=new Delivery(this,target,id,generation);
         }
     }
     private void Publish(Delivery delivery,nint depth,nint image,bool reverseZ){
         lock(sync){
-            if(!enabled||closed||attempted&&!registered||delivery.Generation!=generation||depth==0||image==0)return;
+            if(!CanCapture||delivery.Generation!=generation||depth==0||image==0)return;
             Release();
             surface=(ID3D11ShaderResourceView*)depth;surface->AddRef();
             layer=(ID3D11ShaderResourceView*)image;layer->AddRef();
@@ -151,10 +156,13 @@ internal sealed unsafe class FilterDepth:IDisposable
                     dropped++;lastDrop=13;return;
                 }
                 lastDrop=0;
-                if(!attempted){
-                    attempted=true;
+                if(!registered){
+                    if(!CanCapture)return;
+                    attempted=true;retryAt=0;
                     registered=api.Init();
                     last=api.Status();
+                    if(!registered&&last.Code is 10 or 21 or 22 or 23)
+                        retryAt=Stopwatch.GetTimestamp()+5L*Stopwatch.Frequency;
                     // First-time host discovery and registration may stall.
                     // Retain the registration, never submit its now-stale views.
                     if(registered&&RejectExpired(d))return;
@@ -184,7 +192,7 @@ internal sealed unsafe class FilterDepth:IDisposable
         lock(sync){
             Cancel();
             bool active=enabled;
-            enabled=registered=attempted=false;
+            enabled=registered=attempted=false;retryAt=0;
             if(active&&api!=null){
                 try{api.Stop();}catch(Exception){error=33;}
             }
@@ -197,7 +205,7 @@ internal sealed unsafe class FilterDepth:IDisposable
             int code=error!=0?error:badSurface?17:lastDrop!=0?lastDrop:last.Code;
             return code switch{
                 3 or 4=>T("景深已收到模型深度。","Model depth reached the DOF pass."),
-                10=>T("未找到匹配的 AuroraShade 6.3.3。","Matching AuroraShade 6.3.3 not found."),
+                10=>T("等待兼容的滤镜加载，将自动重试。","Waiting for a compatible filter. Retrying automatically."),
                 11=>T("滤镜未接受景深组件。","The filter declined registration."),
                 12 or 13=>T("等待当前画面与交换链匹配。","Waiting for a matching frame and swap chain."),
                 14=>T("等待启用支持的景深，如 ADOF。","Enable a supported DOF effect such as ADOF."),
@@ -207,6 +215,8 @@ internal sealed unsafe class FilterDepth:IDisposable
                 18 or 33=>T("景深连接异常，请复制诊断。","DOF connection failed. Copy diagnostics."),
                 19=>T("本帧未收到滤镜回调。","No filter callback for this frame."),
                 20 or 21=>T("滤镜忙或正在重载。","Filter busy or reloading."),
+                22=>T("滤镜缺少扩展接口，将自动重试。","Missing add-on interfaces. Retrying automatically."),
+                23=>T("检测到多个滤镜宿主，等待唯一连接。","Multiple filter hosts. Waiting for a single provider."),
                 30=>T("缺少 SlotFX.Depth.dll，请完整解压测试包。","Missing SlotFX.Depth.dll. Extract the full ZIP."),
                 31 or 32=>T("景深组件版本不匹配或无法加载。","Depth companion mismatch or load failure."),
                 34=>T("本帧深度已过期，等待下一帧。","Depth expired. Waiting for the next frame."),
