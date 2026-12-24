@@ -4,17 +4,17 @@
 
 **[更新日志 / Release notes](CHANGELOG.md)** · [安装](#简体中文) · [作者指南](#作者指南) · [English](#english) · [Creator guide](#creator-guide) · **[下载制作工具 / Download Studio](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-Studio-0.3.15.0.zip)**
 
-ErgouHan · SlotFX 0.3.18.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
+ErgouHan · SlotFX 0.3.18.3 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 ## 简体中文
 
 佩戴装备、切换站姿或做出作品绑定的情感动作，让模型与光效跟随角色。作品可以自带高光、边缘光和流动扫光。
 
-**[查看 0.3.18.2 完整更新日志与同步范围](CHANGELOG.md)** · [下载播放器 ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.2.zip) · [下载 Studio 0.3.15.0](SlotFX-Studio-0.3.15.0.zip)
+**[查看 0.3.18.3 完整更新日志与同步范围](CHANGELOG.md)** · [下载播放器 ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.3.zip) · [下载 Studio 0.3.15.0](SlotFX-Studio-0.3.15.0.zip)
 
-**0.3.18.2** 修正部分分辨率设置下，角色身后的特效盖住人物的问题。DLSS / 动态分辨率场景**未经实测**，目前仅通过离线验证。
+**0.3.18.3** 扩展了外部景深支持。SlotFX 按滤镜提供的接口和当前画面的深度条件连接，不会因软件版本未经测试而拦截。AuroraShade R13.5 已完成离线核验，**游戏内兼容性未经实测**。
 
-去掉了脚印和试衣间等实验性功能的入口。输入 `/slotfx source` 或从「更多 → 模组来源」管理本地 PMP。特效栏和模板仍可使用。
+用过外部景深功能的玩家，更新后建议完整重启游戏，确保新版景深组件生效。同步范围不变，原有作品和 Studio 无需更新。
 
 ### 安装
 
@@ -47,7 +47,8 @@ ErgouHan · SlotFX 0.3.18.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
 ### 拍照和本地管理
 
 - 在集体动作模式下用 `/slotfx photo` 定格本人的模型动画并选帧，用 `/slotfx play` 恢复。原生 AVFX 会继续播放。
-- 使用 AuroraShade 或 ReShade 时，可打开「外部景深使用模型深度」。作者只实测了一款截图软件。遇到严重崩溃请立即停用并反馈。
+- 使用 AuroraShade 或 ReShade 时，先启用 ADOF、CinematicDOF 等景深并确认滤镜能读取场景深度。R13.5 默认使用的 `Off.ini` 没有开启景深。输入 `/slotfx photo`，勾选「外部景深使用模型深度」。隐藏界面拍照时，同时开启「隐藏界面时在滤镜前合成」。
+- 看见「景深已收到模型深度」表示本帧已传递。滤镜稍后加载时会自动重试。遇到崩溃请停用此选项并反馈。
 - 输入 `/slotfx source` 打开模组目录或管理导入的 PMP。永久删除会清空所选解包目录，原始 PMP 和 Penumbra 的模组保留。
 - 旧版设置占用某个导入副本时，可在「已导入」中解除旧版关联，文件会保留。特效栏仍属实验功能，暂不建议使用。
 
@@ -111,9 +112,9 @@ ErgouHan · SlotFX 0.3.18.2 · 国服卫月 / Dalamud CN API 15 · Windows x64
 
 SlotFX plays animated models and effects when you equip an item or enter an idle pose. Authors can bind animations to emotes and add material highlights, rim lights and sweeps. Each work supports up to 12 VFX layers.
 
-**0.3.18.2** addresses a depth issue that could draw effects over a character standing in front of them. DLSS and dynamic resolution have **not been tested in game**. Verification so far covers offline rendering only.
+**0.3.18.3** expands support for external depth of field. SlotFX checks the filter’s add-on interfaces and the current frame’s depth data. Compatible software can connect even if its version is new. AuroraShade R13.5 passed offline checks and **has not been tested in game**.
 
-The footprint and fitting room controls have been removed. Open **More → Mod source** or type `/slotfx source` to manage local PMPs. The effects panel and templates remain available.
+If you have used external depth of field, restart the game after updating so it loads the new depth companion. Pairing works as before. Existing works and Studio need no update.
 
 ### Install
 
@@ -146,7 +147,8 @@ An enabled Penumbra mod can transfer files even while unequipped. Disable unused
 ### Photos and local files
 
 - In GPose, use `/slotfx photo` to freeze and scrub your model animations. Resume with `/slotfx play`. Native AVFX keep playing.
-- Model depth is available for external depth of field with AuroraShade or ReShade. The author has tested one capture tool. Disable the feature and report serious crashes.
+- In AuroraShade or ReShade, enable a DOF effect such as ADOF or CinematicDOF and check that it can read scene depth. The default R13.5 preset `Off.ini` leaves DOF off. In `/slotfx photo`, enable **Use model depth for external DOF**. For shots without the HUD, also enable **Before filters when HUD is hidden**.
+- “Model depth reached the DOF pass.” confirms delivery for that frame. SlotFX retries automatically when the filter loads late. If you experience a crash, disable this option and report the issue.
 - Use `/slotfx source` to open your local folder or manage imports. Permanent deletion clears the selected unpacked folder. The original PMP and Penumbra installation are preserved.
 - If an old setting blocks a local package, use **Unlink previous setting** under **Imports** to release it and keep the files. The effects panel is still experimental. We recommend leaving it unused for now.
 
@@ -204,14 +206,14 @@ Thank you to [0ceal0t](https://github.com/0ceal0t) and everyone who contributed 
 
 Early versions of SlotFX used VFXEditor to create, track, and release native AVFX instances. We later added built-in playback so players could use these effects without installing VFXEditor. SlotFX still supports VFXEditor.
 
-[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.2.zip)
+[反馈 / Issues](https://github.com/ErgouHan2012/SlotFX/issues) · [播放器 / Player ZIP](https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.3.zip)
 
 <details>
 <summary>SHA-256</summary>
 
 | File | SHA-256 |
 | --- | --- |
-| `SlotFX-0.3.18.2.zip` | `4150d9c8bb6d6cf53bebc2461a3d938c2742308c9e605ae79fe219e9187bf2d8` |
+| `SlotFX-0.3.18.3.zip` | `3050324df828c3faf6b9128b780786b6f0c4e63c3c56595bb6d905d1924f54b4` |
 | `SlotFX-Studio-0.3.15.0.zip` | `0fbeeea4467d336d8a5e39732c3750b99677a099284ec68773b0cf662c68fa63` |
 
 </details>

@@ -13,7 +13,7 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyName>SlotFX</AssemblyName>
-    <Version>0.3.18.2</Version>
+    <Version>0.3.18.3</Version>
     <ApplicationIcon Condition="Exists('Omnia.ico')">Omnia.ico</ApplicationIcon>
     <DalamudApiLevel>15</DalamudApiLevel>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

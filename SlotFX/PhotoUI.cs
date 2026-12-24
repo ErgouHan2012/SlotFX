@@ -74,7 +74,7 @@ public sealed partial class Plugin
             else Line(filterDepth.Describe(english));
             if(hiddenMode&&!config.PhotoComposite)Line(T("隐藏界面取图需要打开合成。","Enable compositing for hidden HUD shots."));
             if(!config.UseDepth)Line(T("「按场景遮挡模型」已关闭，近景遮挡可能不正确。","Scene depth is off. Foreground occlusion may be incorrect."));
-        }else Line(T("AuroraShade 景深切断模型时，开启上方的模型深度选项。","Enable model depth if AuroraShade blurs parts of your model."));
+        }else Line(T("外部景深切断模型时，开启上方的模型深度选项。","Enable model depth if an external DOF effect blurs parts of your model."));
         if(layerTrace.HasHidden)Line(layerTrace.HiddenSummary(english));
         if(ImGui.Button((clock.Elapsed.TotalSeconds<copiedUntil?T("已复制","Copied"):T("复制诊断","Copy diagnostics"))+"###photoCopy")){
             ImGui.SetClipboardText(Diagnostics());copiedUntil=clock.Elapsed.TotalSeconds+2;
