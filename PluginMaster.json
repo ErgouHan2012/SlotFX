@@ -3,7 +3,7 @@
     "Author": "ErgouHan",
     "Name": "SlotFX · 装备特效",
     "InternalName": "SlotFX",
-    "AssemblyVersion": "0.3.18.2",
+    "AssemblyVersion": "0.3.18.3",
     "Description": "读取 SlotFX 作品中的模型、动画、材质和附加光效。支持 Penumbra 搭配 LL、Mare 或 PlayerSync 共享装备和表情联动。输入 /slotfx 打开设置，/slotfx photo 调整拍照定格与景深。",
     "Punchline": "穿戴装备、切换站姿或做出绑定的表情，让模型与光效跟随角色。",
     "ApplicableVersion": "any",
@@ -21,12 +21,12 @@
       "Glamourer"
     ],
     "RepoUrl": "https://github.com/ErgouHan2012/SlotFX",
-    "Changelog": "修正部分分辨率设置下场景深度被跳过、角色身后的特效盖住人物的问题。DLSS / 动态分辨率场景未经实测，仅完成离线验证。去掉了脚印和试衣间等实验性功能的入口。保留特效栏和模板。可在「更多 → 模组来源」或输入 /slotfx source 管理本地 PMP。原有作品与 Studio 无需更新。",
+    "Changelog": "外部景深按已加载滤镜的扩展接口和实际深度能力连接，解除对单一 AuroraShade 文件的限制，适配 R13.5 和同类 ReShade 兼容宿主。增加 3 种景深识别，支持部分带版本后缀的着色器文件名。滤镜延迟加载时自动重试。此版仅完成离线核验，未经游戏实测。",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.2.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.2.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.3.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/SlotFX-0.3.18.3.zip",
     "IconUrl": "https://raw.githubusercontent.com/ErgouHan2012/SlotFX/main/icon.png",
-    "LastUpdate": 1798044329
+    "LastUpdate": 1798076117
   }
 ]
