@@ -1,6 +1,8 @@
 # 万有复兴 · SlotFX 玩家端
 
-这里是国服卫月 API 15 的播放器源码。前往[安装说明](../README.md)下载成品或独立制作工具。请先阅读[更新日志](../CHANGELOG.md)中的同步范围和实验功能提示。
+这里是 [SlotFX](../README.md) 的源码，面向 Windows x64、Dalamud CN API 15 和 Direct3D 11。
+
+This directory contains the [SlotFX](../README.md#english) plugin source for Windows x64, Dalamud CN API 15, and Direct3D 11.
 
 ## 构建播放器
 
@@ -34,8 +36,8 @@ dotnet build SlotFX.csproj -c Release --no-restore
 
 ## 快速检查
 
-在卫月中只启用一份 SlotFX。打开 Penumbra 并启用配套作品，输入 `/slotfx`，打开总开关，穿戴作品指定的装备。用 Studio 中的星潮鳐联动示例时可站立执行 `/bow`，检查模型从环游切到致意再恢复。要测试配对效果，请在两端按[同步说明](../README.md#哪些效果能同步)设置。
+在卫月中只启用一份 SlotFX。打开 Penumbra 并启用配套作品，输入 `/slotfx`，打开总开关，穿戴作品指定的装备。用 Studio 中的星潮鳐联动示例时可站立执行 `/bow`，检查模型从环游切到致意再恢复。配对测试的预期行为见 [Paired Playback](../README.md#哪些效果能同步)。
 
 ## Build the player
 
-On Windows x64, run `pwsh -NoProfile -File .\build.ps1` with PowerShell 7.6 and the Dalamud CN API 15 references. Use `-DalamudLibPath` for a custom SDK location. Keep all four files from `out/Runtime` together. The release build embeds the shader programs and checks the matching depth library and license. Use the project file for IDE builds with the .NET 10 SDK. See the [installation and pairing guide](../README.md#english) for usage.
+On Windows x64, run `pwsh -NoProfile -File .\build.ps1` with PowerShell 7.6 and the Dalamud CN API 15 references. Use `-DalamudLibPath` for a custom SDK location. Keep all four files from `out/Runtime` together. The release build embeds the shader programs and checks the matching depth library and license. Use the project file for IDE builds with the .NET 10 SDK.
